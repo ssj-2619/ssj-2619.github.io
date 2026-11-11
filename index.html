@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>motorpool | A car tracker for Forza Horizon 6</title>
+<title>motorpool</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230A0A0E%22%2F%3E%3Cg%20transform%3D%22translate(12%2012)%20scale(1.1)%20translate(-12%20-11.45)%22%3E%3Cpath%20d%3D%22M3%2016%20L3%208%20L7%208%20L9%205%20L15%205%20L17%208%20L21%208%20L21%2016%20Z%22%20stroke%3D%22%232DE2D6%22%20stroke-width%3D%221.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3Ccircle%20cx%3D%227.5%22%20cy%3D%2216%22%20r%3D%222%22%20fill%3D%22%230A0A0E%22%20stroke%3D%22%232DE2D6%22%20stroke-width%3D%221.4%22%2F%3E%3Ccircle%20cx%3D%2216.5%22%20cy%3D%2216%22%20r%3D%222%22%20fill%3D%22%230A0A0E%22%20stroke%3D%22%232DE2D6%22%20stroke-width%3D%221.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Load every font weight requested by CSS in this URL.
@@ -13,11 +14,10 @@
     --ink:#0A0A0E; --panel:#15161C; --panel2:#1C1E26; --line:#262834;
     --cyan:#2DE2D6; --magenta:#FF2D87; --amber:#FFB627; --mint:#3DFFB0;
     --hi:#F4F5F7; --lo:#85878F; --dim:#4D4F58;
-    --font-body:'Inter',system-ui,sans-serif;
     --font-display:'Rajdhani',sans-serif;
     --font-mono:'JetBrains Mono',monospace;
-    --radius-control:8px; --radius-panel:12px;
-    --control-height:36px; --focus-color:var(--cyan);
+    --radius-control:8px;
+    --focus-color:var(--cyan);
     /* Share column tracks between the form and garage list. Fixed class/race/action widths fit
        their controls; flexible name/note tracks keep the layout aligned as the viewport narrows. */
     --garage-cols: minmax(0,2.4fr) 64px 144px minmax(100px,1fr) 82px;
@@ -112,9 +112,6 @@
   }
   .gauge-slot.is-collapsed > .gauge-card{
     padding-top:0; padding-bottom:0; border-top-width:0; border-bottom-width:0;
-  }
-  @media (prefers-reduced-motion:reduce){
-    .gauge-slot{transition:none;}
   }
   /* The ignition button is on the cluster, so the card needs no reserved button space. */
   .gauge-card{
@@ -302,17 +299,13 @@
     transition:transform 1s cubic-bezier(.2,.8,.2,1);
     filter:drop-shadow(0 0 3px rgba(45,226,214,.55));
   }
-  @media (prefers-reduced-motion:reduce){
-    #gaugePointer{transition:none;}
-  }
   .gauge-num{
     position:absolute; left:50%; top:66%; transform:translate(-50%,-50%); text-align:center;
   }
   .gauge-num .pct{font-family:'Rajdhani',sans-serif; font-weight:700; font-size:30px; color:var(--hi); line-height:1;}
   .gauge-num .cap{font-size:10.5px; color:var(--lo); letter-spacing:.08em; text-transform:uppercase; margin-top:2px;}
   /* ---------- tabs ---------- */
-  /* The underline now belongs to the bar, not the scrolling strip, so it runs
-     continuously under both the tabs and the backup icons beside them. */
+  /* The bar's border continues under the tabs and backup icons. */
   .tabbar{
     display:flex; align-items:stretch; gap:12px; margin-bottom:16px;
     border-bottom:0.5px solid var(--line);
@@ -473,8 +466,7 @@
   .suggestion:last-child{border-bottom:none;}
   .suggestion:hover, .suggestion.active{background:var(--panel2);}
   .suggestion-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-  /* Was left on a hardcoded dark ink when the other chips moved -- which put
-     S2 at 3.29:1 in the autocomplete list. Same treatment as everywhere else. */
+  /* White text and a dark halo keep class labels readable on light fills. */
   .suggestion-class{
     flex:none; width:24px; height:24px; border-radius:4px;
     display:inline-flex; align-items:center; justify-content:center;
@@ -598,10 +590,6 @@
   .undo-toast-dismiss{background:transparent; color:var(--lo); border-color:var(--line); padding:6px 10px;}
   .undo-toast-dismiss:hover{color:var(--hi); background:var(--panel);}
   .undo-toast-btn:focus-visible{outline:1.5px solid var(--cyan); outline-offset:2px;}
-  @media (prefers-reduced-motion:reduce){
-    .undo-toast{transition:opacity .22s ease;}
-  }
-
   /* ---------- garage list ---------- */
   /* Fixed shared tracks keep class, race, notes and actions aligned across separate row grids. */
   .row{
@@ -643,8 +631,7 @@
     background:linear-gradient(115deg, #0E8F9E 0%, #12B4C4 40%, #2DE2D6 100%);
     box-shadow:0 0 0 0.5px rgba(93,230,224,.4), 0 1px 4px rgba(18,180,196,.35);
   }
-  /* Keep notes visually quieter than the name and class/race fields. */
-  /* Use a readable muted grey while retaining the note column hierarchy. */
+  /* Muted text keeps notes secondary to the car name and badges. */
   .row .note{font-size:12.5px; color:#767A84; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   /* Flat white-on-colour class labels. A dark text halo separates small glyphs from light fills. */
   .badge{
@@ -655,10 +642,7 @@
     color:#fff;
     text-shadow:0 0 2px rgba(0,0,0,.9), 0 0 2px rgba(0,0,0,.65), 0 1px 1px rgba(0,0,0,.5);
   }
-  /* Use the square class mark without a stock PI extension. */
-  /* The 24px square fits both one- and two-character classes beside the race chip. */
-  /* Centred in the 64px class track (which is sized for the dropdown above
-     it, not the square), so the square sits directly under that dropdown. */
+  /* Centre the 24px class badge under its dropdown. */
   .badge-class{width:24px; flex:none; justify-self:center;}
   /* Outline variant -- fill, border and text colour are all set inline from
      the race's own colour (see renderList). Everything the filled .badge adds
@@ -815,7 +799,7 @@
   .dirt-route-mix .asphalt-value{color:#C4C8D0;}
   .dirt-route .surface-bar{height:11px;}
 
-  /* ---------- super wheelspin cars ---------- */
+  /* ---------- Spins & Unlocks ---------- */
   .spin-intro{
     display:flex; flex-direction:column; gap:14px;
     background:var(--panel); border:0.5px solid var(--line); border-radius:14px;
@@ -912,7 +896,7 @@
     font-family:'Rajdhani',sans-serif; font-size:15px; font-weight:700; color:var(--hi);
   }
   .spin-group-title-complete{
-    color:#77837E; text-decoration:line-through; text-decoration-thickness:1px;
+    color:#8B9891; text-decoration:line-through; text-decoration-thickness:1px;
   }
   .spin-group-count{
     flex:none; font-family:'JetBrains Mono',monospace; font-size:9.5px; font-weight:500; letter-spacing:.05em;
@@ -941,7 +925,7 @@
   .spin-car:last-child{border-bottom:none;}
   .spin-car.owned{background:rgba(57,231,168,.045);}
   .spin-car.owned .spin-year{color:#729B8B;}
-  .spin-car.owned .spin-model-text{color:#77837E; text-decoration:line-through; text-decoration-thickness:1px;}
+  .spin-car.owned .spin-model-text{color:#8B9891; text-decoration:line-through; text-decoration-thickness:1px;}
   .spin-year{
     font-family:'JetBrains Mono',monospace; font-size:10.5px; font-weight:600; color:var(--amber);
   }
@@ -967,17 +951,18 @@
   .spin-car-tail{display:flex; align-items:center; justify-content:flex-end; gap:7px;}
   .spin-perks{display:flex; align-items:center; justify-content:flex-end; gap:5px; flex-wrap:wrap;}
   .spin-perk{
-    --perk-color:var(--cyan);
     min-width:20px; height:18px; flex:none; display:inline-flex; align-items:center; justify-content:center;
     border-radius:5px; padding:0 5px; font-family:'JetBrains Mono',monospace; font-size:8.5px; font-weight:600;
     letter-spacing:.02em; line-height:1; background:rgba(45,226,214,.12); color:var(--cyan);
     border:0.5px solid rgba(45,226,214,.28); box-shadow:none;
   }
   .spin-perk span{position:relative; z-index:1;}
-  .spin-perk.perk-super{background:rgba(255,182,39,.16); color:#FFD37A; border-color:rgba(255,182,39,.34);}
+  .spin-perk.perk-super{background:rgba(255,105,180,.15); color:#FF69B4; border-color:rgba(255,105,180,.40); box-shadow:0 0 6px rgba(255,105,180,.24);}
   .spin-perk.perk-regular{background:rgba(54,184,255,.14); color:#8CD6FF; border-color:rgba(54,184,255,.34);}
   .spin-perk.perk-regular3{background:rgba(40,104,255,.16); color:#ABC5FF; border-color:rgba(40,104,255,.36);}
   .spin-perk.perk-unlock{background:rgba(57,231,168,.13); color:#8DF5C8; border-color:rgba(57,231,168,.32);}
+  .spin-perk.perk-credits150{background:rgba(205,127,50,.08); color:#CD7F32; border-color:rgba(205,127,50,.38);}
+  .spin-perk.perk-credits250{background:rgba(192,192,192,.17); color:#C0C0C0; border-color:rgba(192,192,192,.40); box-shadow:0 0 6px rgba(192,192,192,.24);}
   .spin-check{
     width:18px; height:18px; flex:none; display:flex; align-items:center; justify-content:center;
     border:0.5px solid #414551; border-radius:5px; background:#1D2028; color:transparent; cursor:pointer;
@@ -1017,19 +1002,7 @@
     padding:12px; color:var(--lo); font-size:11px;
   }
   .spin-legend-item{display:flex; align-items:center; gap:8px; white-space:normal; line-height:1.25;}
-  .spin-legend .spin-perk{
-    height:18px; width:26px; flex:none; font-size:7px;
-    display:inline-flex; align-items:center; justify-content:center;
-  }
-
-  @media (prefers-reduced-motion:reduce){
-    .tab-panel{animation:none;}
-    .spin-legend{transition:none;}
-    .spin-group-body,
-    .spin-caret,
-    .custom-select-menu,
-    .custom-select-trigger::after{transition:none;}
-  }
+  .spin-legend-item .spin-perk{width:28px; padding:0;}
 
   /* ---------- modal ---------- */
   .overlay{
@@ -1185,6 +1158,13 @@
   @media (max-width:760px){
     /* Keep the floating legend from narrowing the car list on small screens. */
     .spin-legend{display:none;}
+    .spin-legend-inline-body{
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 14px; width:100%;
+    }
+    .spin-legend-inline .spin-legend-item{min-width:0; white-space:normal;}
+    .spin-car{grid-template-columns:42px minmax(0,1fr); row-gap:6px;}
+    .spin-car-tail{grid-column:2; justify-content:space-between;}
+    .spin-perks{justify-content:flex-start;}
     .addrow{grid-template-columns:64px minmax(0,1fr); padding:12px;}
     .addrow .name-field{grid-column:1 / -1;}
     .addrow .custom-select[data-select-id="newClass"]{grid-column:1;}
@@ -1201,15 +1181,17 @@
     }
     .spin-collapse-actions button,.spin-bulk button{min-height:44px; flex:1;}
   }
+  @media (max-width:560px){
+    .spin-legend-inline-body{grid-template-columns:repeat(2,minmax(0,1fr));}
+  }
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{scroll-behavior:auto !important; transition:none !important;}
+    .tab-panel{animation:none;}
   }
 </style>
 <style id="approvedAesthetic20261008">
-/* User approved proposals 3, 4, 5 and 8 on 8 October 2026. */
 @media (min-width:761px){
-  /* 3: spacing */
-
+  /* Desktop spacing. */
   .head{margin-bottom:24px;}
   .wordmark-row .build-tag{margin-left:0;}
   .filterbar{gap:12px;}
@@ -1224,18 +1206,13 @@
   .dirt-route-list{gap:12px;}
   .dirt-route{padding:16px;}
   .surface-summary-top{margin-bottom:12px;}
-  /* 4: edit */
-
+  /* Edit form layout. */
   .addrow.editing{grid-template-columns:var(--garage-cols);}
   .addrow.editing .note-field{grid-column:4 / -1;}
   .addrow.editing .addrow-actions{grid-column:1 / -1; justify-content:flex-end; padding-top:12px; border-top:1px solid var(--line);}
   .addrow.editing .addrow-actions .addbtn{flex:0 0 auto; min-width:68px;}
   .addrow.editing .cancel-edit{min-width:64px;}
-  /* 5: borders */
-
   .spin-group-head{border:0; border-bottom:1px solid var(--line);}
-  /* 8: errors */
-
   .share-status-row:has(.share-status.show[data-state="error"]){height:auto; margin:0 0 16px; text-align:left;}
   .share-status.show[data-state="error"]{position:relative; inset:auto; display:flex; justify-content:flex-start; width:100%; padding:12px 16px; line-height:18px; transform:none; box-shadow:none;}
 }
@@ -1257,10 +1234,8 @@
           <svg id="logoClassic" viewBox="0 0 24 24" fill="none"><path d="M3 16 L3 8 L7 8 L9 5 L15 5 L17 8 L21 8 L21 16 Z" stroke="#2DE2D6" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7.5" cy="16" r="2" fill="#0A0A0E" stroke="#2DE2D6" stroke-width="1.4"/><circle cx="16.5" cy="16" r="2" fill="#0A0A0E" stroke="#2DE2D6" stroke-width="1.4"/></svg>
         </button>
         <h1>motor<span class="wordmark-light">pool</span></h1>
-        <!-- Versioning: major.minor bumps for scope (new tab/capability = +0.1,
-             smaller info-panel-scale feature = +0.01), small tweaks/fixes append
-             or increment a _N suffix on the current version (e.g. this build). -->
-        <span class="build-tag">v1.16_25</span>
+        <!-- Use +0.1 for a new capability, +0.01 for a small feature and _N for fixes. -->
+        <span class="build-tag">v1.17</span>
       </div>
       <div class="sub">A CAR TRACKER FOR FORZA HORIZON 6</div>
     </div>
@@ -1748,167 +1723,182 @@ const SPIN_PERK_META = {
   super:{label:"Super Wheelspin", short:"S", className:"super"},
   regular:{label:"Regular Wheelspin", short:"R", className:"regular"},
   regular3:{label:"3x Regular Wheelspins", short:"3x", className:"regular3"},
-  unlock:{label:"Car Unlock", short:"CAR", className:"unlock"}
+  unlock:{label:"Car Unlock", short:"CAR", className:"unlock"},
+  credits150:{label:"150,000 CR", short:"CR", className:"credits150", search:"150K 150000 credits money cash"},
+  credits250:{label:"250,000 CR", short:"CR", className:"credits250", search:"250K 250000 credits money cash"}
 };
-// Left-to-right badge order in the car list, and top-to-bottom order in the
-// sidebar legend: Car Unlock, Regular Wheelspin, 3x Regular Wheelspins, Super Wheelspin.
-const SPIN_PERK_ORDER = ["unlock","regular","regular3","super"];
+// Shared order for row badges and both legends.
+const SPIN_PERK_ORDER = ["credits150","credits250","unlock","regular","regular3","super"];
 const SPIN_UNLOCK_CARS = [
-  ["1969 Toyota 2000GT", ["regular3","regular","super"]],
-
-  ["2019 Aston Martin Valhalla Concept Car", ["regular3","super"]],
-  ["2023 Aston Martin Valkyrie", ["regular3","super"]],
-  ["2013 Ferrari LaFerrari", ["regular3","super"]],
-  ["2020 Ferrari SF90 Stradale", ["regular3","super"]],
-  ["2020 Gordon Murray Automotive T.50", ["regular3","super"]],
-  ["2012 Hennessey Venom GT", ["regular3","super"]],
-  ["2021 Hennessey Venom F5", ["regular3","super"]],
-  ["2011 Koenigsegg Agera", ["regular3","super"]],
-  ["2015 Koenigsegg One:1", ["regular3","super"]],
-  ["2016 Koenigsegg Regera", ["regular3","super"]],
-  ["2017 Koenigsegg Agera RS", ["regular3","super"]],
-  ["2020 Koenigsegg Jesko", ["regular3","super"]],
-  ["2013 Lamborghini Veneno", ["regular3","super"]],
-  ["2016 Lamborghini Centenario LP 770-4", ["regular3","super"]],
-  ["2018 Lamborghini Aventador SVJ", ["regular3","super"]],
-  ["2020 Lamborghini Sian Roadster", ["regular3","super"]],
-  ["2021 Lamborghini Countach LPI 800-4", ["regular3","super"]],
-  ["2021 Lamborghini Aventador LP 780-4 Ultimae", ["regular3","super"]],
-  ["2024 Lamborghini Revuelto", ["regular3","super"]],
-  ["2024 Lamborghini Temerario", ["regular3","super"]],
-  ["2020 Lotus Evija", ["regular3","super"]],
-  ["1991 Mazda #55 Mazda 787B", ["regular3","super"]],
-  ["2013 McLaren P1", ["regular3","super"]],
-  ["2019 McLaren Speedtail", ["regular3","super"]],
-  ["2025 McLaren W1", ["regular3","super"]],
-  ["1983 Nissan #11 Tomica Skyline Turbo Super Silhouette", ["regular3","super"]],
-  ["1998 Nissan #23 Pennzoil NISMO Skyline GT-R", ["regular3","super"]],
-  ["2010 Pagani Zonda Cinque Roadster", ["regular3","super"]],
-  ["2016 Pagani Huayra BC Coupe", ["regular3","super"]],
-  ["2021 Rimac Nevera", ["regular3","super"]],
-  ["2019 Zenvo TSR-S", ["regular3","super"]],
-  ["2025 Ferrari F80", ["regular3","super"]],
-
-  ["1964 Aston Martin DB5", ["regular","super"]],
-  ["2023 BMW M2 Forza Edition", ["regular","super"]],
-  ["1962 Ferrari 250 GT Berlinetta Lusso", ["regular","super"]],
-  ["1967 Ferrari 275 GTB4 Spider", ["regular","super"]],
-  ["1969 Ferrari Dino 246 GT", ["regular","super"]],
-  ["1961 Jaguar E-type", ["regular","super"]],
-  ["1967 Lamborghini Miura P400", ["regular","super"]],
-  ["2010 Lexus LFA Forza Edition", ["regular","super"]],
-  ["2021 Mercedes-AMG One", ["regular3","super"]],
-  ["1954 Mercedes-Benz 300 SL Coupe", ["regular","super"]],
-  ["1990 Mercedes-Benz 190 E 2.5-16 Evolution II Forza Edition", ["regular","super"]],
-  ["2005 Mitsubishi #1 Sierra Sierra Enterprises", ["regular","super"]],
-  ["1989 Nissan S-Cargo Forza Edition", ["regular","super"]],
-  ["2012 Nissan GT-R Black Edition (R35) Forza Edition", ["regular","super"]],
-  ["1970 Porsche #3 917 LH Forza Edition", ["regular","super"]],
-  ["1973 Porsche 911 Carrera RS", ["regular","super"]],
-  ["1994 Subaru Vivio RX-R Forza Edition", ["regular","super"]],
-  ["1985 Toyota Sprinter Trueno GT Apex Forza Edition", ["regular","super"]],
-  ["2019 Toyota Tacoma TRD Pro Forza Edition", ["regular","super"]],
-  ["1965 Shelby Cobra 427 S/C", ["regular","super"]],
-  ["2020 Wuling Sunshine S Forza Edition", ["regular","super"]],
-
-  ["1965 Alfa Romeo Giulia TZ2", ["super"]],
-  ["1968 Alfa Romeo 33 Stradale", ["super"]],
-  ["1990 Alfa Romeo SE 048SP", ["super"]],
-  ["2554 AMG Transport Dynamics M12S Warthog CST", ["super"]],
-  ["2019 Apollo Intensa Emozione", ["super"]],
-  ["2016 Aston Martin Vulcan", ["super"]],
-  ["2017 Aston Martin Vulcan AMR Pro", ["super"]],
-  ["2022 Aston Martin Valkyrie AMR Pro", ["super"]],
-  ["1981 BMW M1", ["super"]],
-  ["1972 Datsun 240Z #5 Rallye", ["super"]],
-  ["1969 Dodge Charger R/T", ["super"]],
-  ["1999 Dodge Viper GTS ACR Forza Edition", ["super"]],
-  ["1962 Ferrari 250 GTO", ["super"]],
-  ["1967 Ferrari #24 Ferrari Spa 330 P4", ["super"]],
-  ["1970 Ferrari 512 S", ["super"]],
-  ["1989 Ferrari F40 Competizione", ["super"]],
-  ["1996 Ferrari F50 GT", ["super"]],
-  ["2005 Ferrari FXX", ["super"]],
-  ["2010 Ferrari 599XX", ["super"]],
-  ["2012 Ferrari 599XX Evolution", ["super"]],
-  ["2014 Ferrari FXX K", ["super"]],
-  ["2017 Ferrari 812 Superfast", ["super"]],
-  ["2018 Ferrari FXX-K Evo", ["super"]],
-  ["2018 Ferrari FXX-K Evo Welcome Pack", ["super"]],
-  ["2019 Ferrari Monza SP2", ["super"]],
-  ["1966 Ford #2 GT40 Mk II", ["super"]],
-  ["1968 Ford Mustang GT 2+2 Fastback Forza Edition", ["super"]],
-  ["1986 Ford F-150 XLT Lariat Forza Edition", ["super"]],
-  ["1987 Ford Sierra Cosworth RS500", ["super"]],
-  ["2005 Ford GT", ["super"]],
-  ["2025 GR GT Prototype", ["super"]],
-  ["2005 Honda NSX-R GT", ["super"]],
-  ["1956 Jaguar D-Type", ["super"]],
-  ["1964 Jaguar Lightweight E-Type", ["super"]],
-  ["1990 Jaguar XJ-S Forza Edition", ["super"]],
-  ["2008 Koenigsegg CCGT", ["super"]],
-  ["1997 Lamborghini Diablo SV", ["super"]],
-  ["2011 Lamborghini Sesto Elemento", ["super"]],
-  ["2020 Lamborghini Essenza SCV12", ["super"]],
-  ["2020 Lamborghini Huracan STO", ["super"]],
-  ["1974 Lancia Stratos HF Stradale", ["super"]],
-  ["2020 Lotus Evija Forza Edition", ["super"]],
-  ["2008 Maserati MC12 Versione Corsa", ["super"]],
-  ["1973 Mazda RX-3 Forza Edition", ["super"]],
-  ["1974 Mazda #123 Mad Mike 808 Wagon 'FURSTY'", ["super"]],
-  ["1985 Mazda RX-7 GSL-SE", ["super"]],
-  ["1994 Mazda MX-5 Miata Forza Edition", ["super"]],
-  ["2008 Mazda Furai", ["super"]],
-  ["2020 Mercedes-AMG GT Black Series Welcome Pack", ["super"]],
-  ["1955 Mercedes-Benz 300 SLR", ["super"]],
-  ["1995 Mitsubishi Lancer Evolution III GSR", ["super"]],
-  ["1989 Nissan Pao", ["super"]],
-  ["1990 Nissan #12 Skyline GT-R (BNR32 Gr.A) JTC", ["super"]],
-  ["1991 Nissan Figaro", ["super"]],
-  ["1998 Nissan R390 (GT1)", ["super"]],
-  ["2009 Pagani Zonda R", ["super"]],
-  ["2021 Pagani Huayra R", ["super"]],
-  ["1984 Peugeot 205 Turbo 16", ["super"]],
-  ["1970 Porsche #3 917 LH", ["super"]],
-  ["1982 Porsche 911 Turbo 3.3", ["super"]],
-  ["1987 Porsche 959", ["super"]],
-  ["1987 Porsche #203 Porsche AG 961", ["super"]],
-  ["2019 Porsche #70 Porsche Motorsport 935", ["super"]],
-  ["2022 Porsche Mission R", ["super"]],
-  ["1965 Shelby Cobra Daytona Coupe", ["super"]],
-  ["1998 Subaru Impreza 22B-STi Version", ["super"]],
-  ["2022 Subaru BRZ Forza Edition", ["super"]],
-  ["1971 Nissan Skyline 2000GT-R", ["super"]],
-  ["1993 Toyota #1 T100 Baja Truck", ["super"]],
-  ["2013 Toyota 86 Stories", ["super"]],
-
-  ["2024 Koenigsegg Gemera", ["regular3"]],
-  ["2012 Lamborghini Aventador LP700-4", ["regular3"]],
-  ["1962 Lincoln Continental", ["regular3"]],
-  ["2021 McLaren Sabre", ["regular3"]],
-
-  ["1965 Alfa Romeo Giulia Sprint GTA Stradale", ["regular"]],
-  ["1986 Audi #2 Audi Sport quattro S1", ["regular"]],
-  ["1985 Ford RS200 Evolution", ["regular"]],
-  ["2001 Ford #4 Ford Focus RS", ["regular"]],
-  ["2017 Ford #14 Rahal Letterman Lanigan Racing Fiesta", ["regular"]],
-  ["2017 Ford M-Sport Fiesta RS", ["regular"]],
-  ["2023 Lamborghini Huracan Sterrato", ["regular"]],
-  ["1986 MG Metro 6R4", ["regular"]],
-  ["1984 Opel Manta 400", ["regular"]],
-  ["2007 Peugeot 207 Super 2000", ["regular"]],
-  ["1985 Porsche #185 959 Prodrive Rally Raid", ["regular"]],
-  ["2023 Porsche 911 Rallye", ["regular"]],
-  ["1987 Porsche 911 Carrera Coupe 'Luftauto 002'", ["regular"]],
-  ["2018 Subaru WRX STI ARX Supercar", ["regular"]],
-  ["2017 Volkswagen #34 Andretti Rally Cross Beetle", ["regular"]],
-
-  ["2014 Porsche 918 Spyder", ["unlock","regular3"]],
-
-  ["2020 Chevrolet Corvette Stingray Coupe", ["unlock"]],
-  ["1995 Ferrari F50", ["unlock"]],
-  ["1994 Ford Supervan 3", ["unlock"]],
-  ["2023 Honda Civic Type R", ["unlock"]]
+  ["1969 Toyota 2000GT",["credits250","regular","regular3","super"]],
+  ["2019 Aston Martin Valhalla Concept Car",["regular3","super"]],
+  ["2023 Aston Martin Valkyrie",["regular3","super"]],
+  ["2013 Ferrari LaFerrari",["regular3","super"]],
+  ["2020 Ferrari SF90 Stradale",["regular3","super"]],
+  ["2020 Gordon Murray Automotive T.50",["regular3","super"]],
+  ["2012 Hennessey Venom GT",["regular3","super"]],
+  ["2021 Hennessey Venom F5",["regular3","super"]],
+  ["2011 Koenigsegg Agera",["regular3","super"]],
+  ["2015 Koenigsegg One:1",["regular3","super"]],
+  ["2016 Koenigsegg Regera",["regular3","super"]],
+  ["2017 Koenigsegg Agera RS",["regular3","super"]],
+  ["2020 Koenigsegg Jesko",["regular3","super"]],
+  ["2013 Lamborghini Veneno",["regular3","super"]],
+  ["2016 Lamborghini Centenario LP 770-4",["regular3","super"]],
+  ["2018 Lamborghini Aventador SVJ",["regular3","super"]],
+  ["2020 Lamborghini Sian Roadster",["regular3","super"]],
+  ["2021 Lamborghini Countach LPI 800-4",["regular3","super"]],
+  ["2021 Lamborghini Aventador LP 780-4 Ultimae",["regular3","super"]],
+  ["2024 Lamborghini Revuelto",["regular3","super"]],
+  ["2020 Lotus Evija",["regular3","super"]],
+  ["1991 Mazda #55 Mazda 787B",["credits250","regular3","super"]],
+  ["2013 McLaren P1",["regular3","super"]],
+  ["2019 McLaren Speedtail",["regular3","super"]],
+  ["1983 Nissan #11 Tomica Skyline Turbo Super Silhouette",["credits250","regular3","super"]],
+  ["1998 Nissan #23 Pennzoil NISMO Skyline GT-R",["credits250","regular3","super"]],
+  ["2010 Pagani Zonda Cinque Roadster",["regular3","super"]],
+  ["2016 Pagani Huayra BC Coupe",["regular3","super"]],
+  ["2021 Rimac Nevera",["regular3","super"]],
+  ["2019 Zenvo TSR-S",["regular3","super"]],
+  ["2025 Ferrari F80",["regular3","super"]],
+  ["1964 Aston Martin DB5",["regular","super"]],
+  ["2023 BMW M2 Forza Edition",["credits250","regular","super"]],
+  ["1962 Ferrari 250 GT Berlinetta Lusso",["credits150","regular","super"]],
+  ["1967 Ferrari 275 GTB4 Spider",["regular","super"]],
+  ["1969 Ferrari Dino 246 GT",["regular","super"]],
+  ["1961 Jaguar E-type",["regular","super"]],
+  ["1967 Lamborghini Miura P400",["credits150","regular","super"]],
+  ["2010 Lexus LFA Forza Edition",["credits250","regular","super"]],
+  ["2021 Mercedes-AMG One",["regular3","super"]],
+  ["1954 Mercedes-Benz 300 SL Coupe",["credits150","regular","super"]],
+  ["1990 Mercedes-Benz 190 E 2.5-16 Evolution II Forza Edition",["credits250","regular","super"]],
+  ["2005 Mitsubishi #1 Sierra Sierra Enterprises",["credits250","regular","super"]],
+  ["1989 Nissan S-Cargo Forza Edition",["credits250","regular","super"]],
+  ["2012 Nissan GT-R Black Edition (R35) Forza Edition",["credits250","regular","super"]],
+  ["1970 Porsche #3 917 LH Forza Edition",["credits250","regular","super"]],
+  ["1973 Porsche 911 Carrera RS",["credits150","regular","super"]],
+  ["1994 Subaru Vivio RX-R Forza Edition",["credits250","regular","super"]],
+  ["1985 Toyota Sprinter Trueno GT Apex Forza Edition",["credits250","regular","super"]],
+  ["2019 Toyota Tacoma TRD Pro Forza Edition",["credits250","regular","super"]],
+  ["1965 Shelby Cobra 427 S/C",["credits150","regular","super"]],
+  ["2020 Wuling Sunshine S Forza Edition",["credits250","regular","super"]],
+  ["1965 Alfa Romeo Giulia TZ2",["super"]],
+  ["1968 Alfa Romeo 33 Stradale",["super"]],
+  ["1990 Alfa Romeo SE 048SP",["super"]],
+  ["2554 AMG Transport Dynamics M12S Warthog CST",["super"]],
+  ["2019 Apollo Intensa Emozione",["super"]],
+  ["2016 Aston Martin Vulcan",["super"]],
+  ["2017 Aston Martin Vulcan AMR Pro",["super"]],
+  ["2022 Aston Martin Valkyrie AMR Pro",["super"]],
+  ["1981 BMW M1",["credits250","super"]],
+  ["1969 Dodge Charger R/T",["credits150","super"]],
+  ["1999 Dodge Viper GTS ACR Forza Edition",["credits250","super"]],
+  ["1962 Ferrari 250 GTO",["super"]],
+  ["1967 Ferrari #24 Ferrari Spa 330 P4",["super"]],
+  ["1970 Ferrari 512 S",["super"]],
+  ["1989 Ferrari F40 Competizione",["super"]],
+  ["1996 Ferrari F50 GT",["super"]],
+  ["2005 Ferrari FXX",["super"]],
+  ["2010 Ferrari 599XX",["super"]],
+  ["2012 Ferrari 599XX Evolution",["super"]],
+  ["2014 Ferrari FXX K",["super"]],
+  ["2017 Ferrari 812 Superfast",["super"]],
+  ["2018 Ferrari FXX-K Evo",["super"]],
+  ["2018 Ferrari FXX-K Evo Welcome Pack",["super"]],
+  ["2019 Ferrari Monza SP2",["super"]],
+  ["1966 Ford #2 GT40 Mk II",["super"]],
+  ["1968 Ford Mustang GT 2+2 Fastback Forza Edition",["credits150","super"]],
+  ["1986 Ford F-150 XLT Lariat Forza Edition",["credits150","super"]],
+  ["1987 Ford Sierra Cosworth RS500",["super"]],
+  ["2005 Ford GT",["credits250","super"]],
+  ["2025 GR GT Prototype",["super"]],
+  ["2005 Honda NSX-R GT",["super"]],
+  ["1956 Jaguar D-Type",["super"]],
+  ["1964 Jaguar Lightweight E-Type",["super"]],
+  ["2008 Koenigsegg CCGT",["super"]],
+  ["1997 Lamborghini Diablo SV",["credits250","super"]],
+  ["2011 Lamborghini Sesto Elemento",["super"]],
+  ["2020 Lamborghini Essenza SCV12",["super"]],
+  ["2020 Lamborghini Huracan STO",["super"]],
+  ["1974 Lancia Stratos HF Stradale",["super"]],
+  ["2020 Lotus Evija Forza Edition",["credits150","super"]],
+  ["2008 Maserati MC12 Versione Corsa",["super"]],
+  ["1973 Mazda RX-3 Forza Edition",["super"]],
+  ["1974 Mazda #123 Mad Mike 808 Wagon 'FURSTY'",["super"]],
+  ["1985 Mazda RX-7 GSL-SE",["super"]],
+  ["1994 Mazda MX-5 Miata Forza Edition",["super"]],
+  ["2008 Mazda Furai",["super"]],
+  ["2020 Mercedes-AMG GT Black Series Welcome Pack",["super"]],
+  ["1955 Mercedes-Benz 300 SLR",["super"]],
+  ["1995 Mitsubishi Lancer Evolution III GSR",["super"]],
+  ["1989 Nissan Pao",["super"]],
+  ["1990 Nissan #12 Skyline GT-R (BNR32 Gr.A) JTC",["super"]],
+  ["1991 Nissan Figaro",["super"]],
+  ["1998 Nissan R390 (GT1)",["credits250","super"]],
+  ["2009 Pagani Zonda R",["super"]],
+  ["2021 Pagani Huayra R",["super"]],
+  ["1984 Peugeot 205 Turbo 16",["super"]],
+  ["1970 Porsche #3 917 LH",["super"]],
+  ["1982 Porsche 911 Turbo 3.3",["credits250","super"]],
+  ["1987 Porsche 959",["credits250","super"]],
+  ["2019 Porsche #70 Porsche Motorsport 935",["super"]],
+  ["2022 Porsche Mission R",["super"]],
+  ["1965 Shelby Cobra Daytona Coupe",["super"]],
+  ["1998 Subaru Impreza 22B-STi Version",["super"]],
+  ["2022 Subaru BRZ Forza Edition",["credits250","super"]],
+  ["1971 Nissan Skyline 2000GT-R",["super"]],
+  ["1993 Toyota #1 T100 Baja Truck",["super"]],
+  ["2013 Toyota 86 Stories",["super"]],
+  ["2024 Koenigsegg Gemera",["regular3"]],
+  ["2012 Lamborghini Aventador LP700-4",["regular3"]],
+  ["1962 Lincoln Continental",["credits250","regular3"]],
+  ["2021 McLaren Sabre",["regular3"]],
+  ["1965 Alfa Romeo Giulia Sprint GTA Stradale",["regular"]],
+  ["1986 Audi #2 Audi Sport quattro S1",["regular"]],
+  ["1985 Ford RS200 Evolution",["regular"]],
+  ["2001 Ford #4 Ford Focus RS",["regular"]],
+  ["2017 Ford #14 Rahal Letterman Lanigan Racing Fiesta",["regular"]],
+  ["2017 Ford M-Sport Fiesta RS",["regular"]],
+  ["2023 Lamborghini Huracan Sterrato",["regular"]],
+  ["1986 MG Metro 6R4",["regular"]],
+  ["1984 Opel Manta 400",["regular"]],
+  ["2007 Peugeot 207 Super 2000",["regular"]],
+  ["1985 Porsche #185 959 Prodrive Rally Raid",["regular"]],
+  ["2023 Porsche 911 Rallye",["regular"]],
+  ["2018 Subaru WRX STI ARX Supercar",["regular"]],
+  ["2017 Volkswagen #34 Andretti Rally Cross Beetle",["regular"]],
+  ["2014 Porsche 918 Spyder",["unlock","regular3"]],
+  ["2020 Chevrolet Corvette Stingray Coupe",["unlock"]],
+  ["1995 Ferrari F50",["unlock"]],
+  ["1994 Ford Supervan 3",["unlock"]],
+  ["2023 Honda Civic Type R",["unlock"]],
+  ["2024 Lamborghini Temerario",["regular3","super"]],
+  ["1987 Porsche #203 Porsche AG 961",["super"]],
+  ["1990 Jaguar XJ-S Forza Edition",["credits150","super"]],
+  ["2025 McLaren W1",["regular3","super"]],
+  ["1987 Porsche 911 Carrera Coupe 'Luftauto 002'",["regular"]],
+  ["1972 Datsun 240Z #5 Rallye",["super"]],
+  ["1984 Ferrari 288 GTO",["credits150"]],
+  ["2019 Ferrari F8 Tributo",["credits150"]],
+  ["1993 McLaren F1",["credits150"]],
+  ["2002 Ferrari Enzo Ferrari",["credits150"]],
+  ["1999 Dodge Viper GTS ACR",["credits150"]],
+  ["1998 Porsche 911 GT1 Strassenversion",["credits150"]],
+  ["1998 Mercedes-Benz AMG CLK GTR",["credits150"]],
+  ["2020 Ford Super Duty F-450 DRW PLATINUM Forza Edition",["credits150"]],
+  ["1968 Dodge Dart HEMI Super Stock",["credits150"]],
+  ["1985 Nissan Safari Turbo",["credits150"]],
+  ["1997 Mitsubishi Montero Evolution",["credits150"]],
+  ["1991 Jaguar Sport XJR-15",["credits150"]],
+  ["2010 Jaguar C-X75",["credits150"]],
+  ["1987 Ferrari F40",["credits150"]],
+  ["1997 Lotus Elise GT1",["credits150"]],
+  ["1997 McLaren F1 GT",["credits150"]],
+  ["2017 Ferrari J50 Preorder Car",["credits150"]],
+  ["1993 Jaguar XJ220",["credits150"]],
+  ["2022 Lamborghini Huracan Tecnica",["credits150"]],
+  ["1968 Ford Mustang GT 2+2 Fastback",["credits150"]],
+  ["1984 De Tomaso Pantera GT5",["credits150"]]
 ].map(([name, perks]) => ({name, perks}));
 // Verified Nova mastery data lives in data/wheelspin; scripts/build-wheelspin-data.cjs checks this list.
 // Preserve checklist identities through explicit aliases when refreshing the source.
@@ -1933,6 +1923,7 @@ const SUPER_WHEELSPIN_BRAND_RULES = [
   ["BMW","BMW"],
   ["Chevrolet","Chevrolet"],
   ["Datsun","Datsun"],
+  ["De Tomaso","De Tomaso"],
   ["Dodge","Dodge"],
   ["Ferrari","Ferrari"],
   ["Ford","Ford"],
@@ -4774,7 +4765,10 @@ const spinSearchTextCache = new WeakMap();
 function buildSpinCarSearchText(car){
   return [
     spinCarName(car),
-    ...spinCarPerks(car).map(perk => SPIN_PERK_META[perk]?.label || perk)
+    ...spinCarPerks(car).map(perk => {
+      const meta = SPIN_PERK_META[perk];
+      return meta ? [meta.label, meta.short, meta.search || ""].join(" ") : perk;
+    })
   ].join(" ").toLowerCase();
 }
 function spinCarSearchText(car){
