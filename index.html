@@ -2857,6 +2857,8 @@ function captureTrackerFocus(element=document.activeElement){
     return {element, carId:row.dataset.id, action,
       rowIndex:[...document.querySelectorAll('#carList .row')].indexOf(row)};
   }
+  const chip = element?.closest('#filterChips button');
+  if(chip) return {element, chipLabel:chip.getAttribute('aria-label')};
   const cell = element?.closest('#covTable .coverage-cell-button');
   return cell ? {element, race:cell.dataset.race, cls:cell.dataset.class} : {element};
 }
@@ -2874,6 +2876,11 @@ function trackerFocusTarget(focus){
     const fallback = garageCarFocusTarget(null);
     if(available(fallback)) return fallback;
   }
+  if(focus?.chipLabel){
+    const chip = [...document.querySelectorAll('#filterChips button')]
+      .find(button=>button.getAttribute('aria-label') === focus.chipLabel);
+    if(available(chip)) return chip;
+  }
   if(focus?.race !== undefined){
     const cell = document.querySelector(`#covTable button[data-race="${CSS.escape(focus.race)}"][data-class="${CSS.escape(focus.cls)}"]`);
     if(available(cell)) return cell;
@@ -2881,9 +2888,9 @@ function trackerFocusTarget(focus){
   return document.querySelector('.tab[aria-selected="true"]');
 }
 
-function renderSharedGarageChanges(){
+function renderSharedGarageChanges(render = renderAll){
   const focus = captureTrackerFocus();
-  renderAll();
+  render();
   if(!focus.element?.isConnected && !openOverlayElement()){
     trackerFocusTarget(focus)?.focus({preventScroll:true});
   }
@@ -3270,7 +3277,7 @@ function loadOwnedWheelspinCars(){
   }
 }
 function saveOwnedWheelspinCars(options={}){
-  spinsSaveFailed = true;
+  if(!options.replace) spinsSaveFailed = true;
   const state = readCollection("spins") || (options.replace ? {config:collectionConfig("spins")} : null);
   if(!state) return false;
   const wanted = new Set(normalizeOwnedWheelspin([...(options.value || ownedWheelspinCars)]));
@@ -3622,6 +3629,8 @@ function serializeSetupFile(garage=cars, owned=ownedWheelspinCars){
 }
 
 function exportSetupFile(){
+  // A peer's save may be waiting for the storage-event refresh.
+  refreshSharedCollections(new Set([GARAGE_HEAD_KEY, SPINS_HEAD_KEY]), {forceScan:true});
   const contents = serializeSetupFile();
   const blob = new Blob([contents], {type:"text/plain;charset=utf-8"});
   if(blob.size > MAX_SETUP_BYTES){
@@ -3641,6 +3650,7 @@ function exportSetupFile(){
 }
 
 let pendingWheelspinImport = null;
+let failedWheelspinImportWarning = null;
 let setupImportSequence = 0;
 
 async function importSetupFile(){
@@ -3706,7 +3716,13 @@ async function importSetupFile(){
 
 function applyPendingWheelspinImport(){
   if(pendingWheelspinImport){
-    if(!saveOwnedWheelspinCars({replace:true, value:pendingWheelspinImport})) return;
+    const previousWarning = failedWheelspinImportWarning?.message === persistentShareWarning
+      ? failedWheelspinImportWarning.previous : persistentShareWarning;
+    if(!saveOwnedWheelspinCars({replace:true, value:pendingWheelspinImport})){
+      failedWheelspinImportWarning = {message:persistentShareWarning, previous:previousWarning};
+      return;
+    }
+    failedWheelspinImportWarning = null;
     renderSuperWheelspinCars();
     setShareStatus("Spins checklist imported.", "success");
   }
@@ -3715,6 +3731,11 @@ function applyPendingWheelspinImport(){
 }
 
 function dismissPendingWheelspinImport(){
+  if(failedWheelspinImportWarning?.message === persistentShareWarning && !storageRecoveryCollections.has("spins")){
+    persistentShareWarning = failedWheelspinImportWarning.previous;
+    setShareStatus("");
+  }
+  failedWheelspinImportWarning = null;
   pendingWheelspinImport = null;
   hideOverlay("wheelspinImportOverlay");
 }
@@ -3982,8 +4003,8 @@ async function fetchFh6CarData(){
   const cars = rowStarts
     .map((match, index) => splitWikiTemplateArgs(mainCarsSection, match.index, rowStarts[index + 1]?.index ?? mainCarsSection.length))
     .map(parts => {
-      let rawName = (parts[1] || "").trim().replace(/\s+/g, " ");
-      const displayName = (parts[2] || "").trim().replace(/\s+/g, " ");
+      let rawName = (parts[1] || "").replace(/[\s_]+/g, " ").trim();
+      const displayName = (parts[2] || "").replace(/[\s_]+/g, " ").trim();
       const raceNumber = displayName.match(/#(\d+)/)?.[1];
       if(raceNumber){
         const numberBoundary = new RegExp(`(^|\\s)${raceNumber}(\\s|$)`);
@@ -4050,11 +4071,11 @@ function completeMissingYearsFromFandomData(){
         nameInput.value = editingNameCompletion.completed;
       }
     }
-    renderList();
+    renderSharedGarageChanges(renderList);
   });
 }
 
-const FH6_CAR_DATA_CACHE_SCHEMA_VERSION = 3;
+const FH6_CAR_DATA_CACHE_SCHEMA_VERSION = 4;
 
 function loadCachedFh6CarData(){
   try{
@@ -4072,14 +4093,18 @@ function loadCachedFh6CarData(){
     );
     if(!cachedCars.length) return null;
     const age = Date.now() - parsed.fetchedAt;
-    const canVerify = parsed.schemaVersion === FH6_CAR_DATA_CACHE_SCHEMA_VERSION
-      && cachedCars.length === parsed.cars.length
+    const complete = cachedCars.length === parsed.cars.length
       && new Set(cachedCars.map(car=>car.name)).size === cachedCars.length;
+    // Schema 2 and later store the revision of the content response itself.
+    const hasSourceRevision = Number.isSafeInteger(parsed.schemaVersion) && parsed.schemaVersion >= 2
+      && parsed.schemaVersion <= FH6_CAR_DATA_CACHE_SCHEMA_VERSION;
+    const sourceRevisionId = complete && hasSourceRevision
+      && Number.isSafeInteger(parsed.revisionId) && parsed.revisionId > 0 ? parsed.revisionId : null;
     return {
       cars:cachedCars,
       isFresh:age >= 0 && age <= FH6_CAR_DATA_CACHE_TTL_MS,
-      // Older parser output stays available for suggestions while the roster is fetched again.
-      revisionId:canVerify && Number.isSafeInteger(parsed.revisionId) && parsed.revisionId > 0 ? parsed.revisionId : null
+      sourceRevisionId,
+      revisionId:parsed.schemaVersion === FH6_CAR_DATA_CACHE_SCHEMA_VERSION ? sourceRevisionId : null
     };
   }catch(e){
     return null;
@@ -4148,6 +4173,7 @@ async function fillCarSuggestions(){
   const cached = loadCachedFh6CarData();
   if(cached) applyFh6CarData(cached.cars);
   setCarDatabaseStatus(cached ? "cached" : "loading");
+  let minimumRevisionId = cached?.sourceRevisionId ?? 0;
 
   if(cached && cached.isFresh && cached.revisionId !== null){
     const latestRevisionId = await fetchFh6CarRevisionId();
@@ -4156,11 +4182,15 @@ async function fillCarSuggestions(){
       setCarDatabaseStatus("ready");
       return;
     }
+    minimumRevisionId = Math.max(minimumRevisionId, latestRevisionId ?? 0);
   }
 
   try{
     const snapshot = await fetchFh6CarData();
-    applyFh6CarData(snapshot.cars, {verified:true});
+    if((snapshot.revisionId ?? 0) < minimumRevisionId){
+      throw new Error("Fandom returned an older or unversioned car list");
+    }
+    applyFh6CarData(snapshot.cars, {verified:snapshot.revisionId !== null});
     saveCachedFh6CarData(snapshot.cars, snapshot.revisionId);
     setCarDatabaseStatus("ready");
     if(cached && cached.revisionId !== null && snapshot.revisionId !== null && snapshot.revisionId !== cached.revisionId){
@@ -4189,12 +4219,14 @@ function renderCarSuggestions(){
     return;
   }
 
+  const highlightedName = currentSuggestions[activeSuggestionIndex]?.name;
   currentSuggestions = fh6CarData
     .map(car => ({car, score: carSearchScore(car, query)}))
     .filter(result => Number.isFinite(result.score))
     .sort((a,b)=> a.score - b.score || a.car.name.localeCompare(b.car.name))
     .map(result => result.car)
     .slice(0, 8);
+  activeSuggestionIndex = currentSuggestions.findIndex(car => car.name === highlightedName);
   const frag = document.createDocumentFragment();
   currentSuggestions.forEach((car, index)=>{
     const button = document.createElement("button");
