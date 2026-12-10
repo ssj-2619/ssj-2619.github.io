@@ -2675,6 +2675,7 @@ let carSort = "default";
 let carMetaByName = new Map();
 let fh6CarData = [];
 let fh6CarsByModelName = null;
+let fh6ModelIndexRevisionId = null;
 let tabVisualState = "garage";
 let tabSwapTimer = 0;
 let tabEndTimer = 0;
@@ -2683,6 +2684,7 @@ let tabEndTimer = 0;
 let gaugeSeqTimer = 0;
 let activeSuggestionIndex = -1;
 let currentSuggestions = [];
+let carSuggestionsDismissed = false;
 let carSuggestionsBlurTimer = 0;
 const TAB_ORDER = ["garage","coverage","spins","dirt"];
 const TAB_PANEL_IDS = {
@@ -2751,15 +2753,13 @@ function debounce(fn, wait){
   return debounced;
 }
 
-function carSearchScore(car, query){
-  if(query.length < 2) return Infinity;
+function carSearchScore(car, query, compactQuery){
   const {name, compactName, words} = carSearchMeta(car);
-  const compactQuery = query.replace(/\s+/g, "");
   const index = name.indexOf(query);
-  const compactIndex = compactQuery ? compactName.indexOf(compactQuery) : -1;
+  const compactIndex = compactName.indexOf(compactQuery);
   if(index < 0 && compactIndex < 0) return Infinity;
 
-  const starts = name.startsWith(query) || compactName.startsWith(compactQuery) ? 0 : 1;
+  const starts = index === 0 || compactIndex === 0 ? 0 : 1;
   const wordStarts = words.some(word => word.startsWith(query)) ? 0 : 1;
   const position = index >= 0 ? index : compactIndex;
   return starts * 1000 + wordStarts * 100 + position;
@@ -2815,10 +2815,9 @@ let spinsStorageState = null;
 let garageBaseline = new Map();
 let garageBaselineBytes = 0;
 let garageBaselineModelIndex = null;
-let garageBaselineEpoch = "legacy";
-let ownedWheelspinBaseline = new Set();
+let garageBaselineEpoch = null;
 let ownedWheelspinBaselineEpoch = "legacy";
-let spinsSaveFailed = false;
+const pendingSpinChecks = new Map();
 const unsavedGarageIds = new Set();
 const garageDraftConflicts = new Map();
 const storageRecoveryCollections = new Set();
@@ -3070,7 +3069,7 @@ function projectCollection(state){
 }
 function garageCarBytes(car){
   const {id, ...backupCar} = storedCarCopy(car);
-  backupCar.name = completeYearFromFandomData(backupCar.name);
+  backupCar.name = completeYearFromFandomData(backupCar.name, fh6CarsByModelName);
   return garageByteEncoder.encode(JSON.stringify(backupCar)).byteLength;
 }
 function acceptGarageBaseline(value){
@@ -3102,6 +3101,14 @@ function garageChanges(changedIds){
   return changes;
 }
 
+function discardGarageDraft(id){
+  const saved = garageBaseline.get(id)?.car;
+  cars = saved ? cars.map(car=>String(car.id) === id ? storedCarCopy(saved) : car)
+    : cars.filter(car=>String(car.id) !== id);
+  unsavedGarageIds.delete(id);
+  garageDraftConflicts.delete(id);
+}
+
 function mergeGarageDraft(id, draft, before, latest, previousConflicts){
   const fields = GARAGE_FIELDS.filter(field=>draft[field] !== before[field]);
   const conflicts = fields.filter(field=>latest[field] !== draft[field]
@@ -3111,6 +3118,7 @@ function mergeGarageDraft(id, draft, before, latest, previousConflicts){
   return {...latest, ...Object.fromEntries(fields.map(field=>[field, draft[field]]))};
 }
 function approximateBackupBytes(changes=[], owned=ownedWheelspinCars){
+  getFh6NameInferenceIndex();
   if(garageBaselineModelIndex !== fh6CarsByModelName){
     garageBaselineBytes = 0;
     garageBaseline.forEach(record=>{
@@ -3270,23 +3278,33 @@ function save(options={}){
 function loadOwnedWheelspinCars(){
   const state = readCollection("spins", true);
   if(state){
-    ownedWheelspinCars = projectCollection(state);
-    ownedWheelspinBaseline = new Set(ownedWheelspinCars);
-    ownedWheelspinBaselineEpoch = state.epoch;
+    applySavedSpinChecks(state);
     cleanupOldCollectionRecords(state);
   }
 }
-function saveOwnedWheelspinCars(options={}){
-  if(!options.replace) spinsSaveFailed = true;
-  const state = readCollection("spins") || (options.replace ? {config:collectionConfig("spins")} : null);
+function setOwnedSpinCheck(name, checked){
+  if(checked) ownedWheelspinCars.add(name);
+  else ownedWheelspinCars.delete(name);
+}
+function applySavedSpinChecks(state){
+  ownedWheelspinCars = projectCollection(state);
+  ownedWheelspinBaselineEpoch = state.epoch;
+  pendingSpinChecks.forEach((checked, name)=>setOwnedSpinCheck(name, checked));
+}
+function saveOwnedWheelspinCars({names=[], checked, replace=false, value=ownedWheelspinCars}={}){
+  // Keep the last explicit choice until it commits, even if it matches an old saved value.
+  for(const name of names){
+    pendingSpinChecks.set(name, checked);
+    setOwnedSpinCheck(name, checked);
+  }
+  const state = readCollection("spins") || (replace ? {config:collectionConfig("spins")} : null);
   if(!state) return false;
-  const wanted = new Set(normalizeOwnedWheelspin([...(options.value || ownedWheelspinCars)]));
-  if(!options.replace) ownedWheelspinCars = wanted;
+  const wanted = replace ? new Set(normalizeOwnedWheelspin([...value])) : ownedWheelspinCars;
   if(approximateBackupBytes(garageChanges(unsavedGarageIds), wanted) > MAX_SETUP_BYTES){
     setShareStatus("This collection is too large for a 5 MB backup.", "error", {persistent:true});
     return false;
   }
-  if(options.replace){
+  if(replace){
     const head = {version:2, epoch:mintCarId(), base:[...wanted]};
     if(!persist(state.config.head, head, "your Spins & Unlocks progress")) return false;
     spinsStorageState = null;
@@ -3295,21 +3313,16 @@ function saveOwnedWheelspinCars(options={}){
       setShareStatus("Another tab replaced the Spins checklist. Your current work is still here.", "error", {persistent:true});
       return false;
     }
-    ownedWheelspinCars = projectCollection(accepted);
-    ownedWheelspinBaseline = new Set(ownedWheelspinCars);
-    ownedWheelspinBaselineEpoch = accepted.epoch;
-    spinsSaveFailed = false;
+    pendingSpinChecks.clear();
+    applySavedSpinChecks(accepted);
     cleanupOldCollectionRecords(accepted);
     clearPersistenceWarning();
     return true;
   }
-  const changes = new Set(options.explicitNames);
-  for(const name of wanted) if(!ownedWheelspinBaseline.has(name)) changes.add(name);
-  for(const name of ownedWheelspinBaseline) if(!wanted.has(name)) changes.add(name);
   try{
     if(state.epoch !== ownedWheelspinBaselineEpoch) throw new Error("Spins checklist replaced");
     if(!collectionEpochMatches(state)) throw new Error("Spins checklist replaced");
-    for(const name of changes){
+    for(const name of pendingSpinChecks.keys()){
       const encodedName = encodeURIComponent(name);
       const raw = localStorage.getItem(state.config.prefix + state.epoch + ":" + encodedName);
       if(raw !== null) readCollectionRecord(state, encodedName, raw);
@@ -3318,9 +3331,8 @@ function saveOwnedWheelspinCars(options={}){
         return false;
       }
     }
-    for(const name of changes){
+    for(const [name, checked] of pendingSpinChecks){
       const encodedName = encodeURIComponent(name);
-      const checked = wanted.has(name);
       const key = state.config.prefix + state.epoch + ":" + encodedName;
       if(!checked && !state.base.includes(name) && !WHEELSPIN_ALIASED_NAMES.has(name)){
         localStorage.removeItem(key);
@@ -3330,9 +3342,8 @@ function saveOwnedWheelspinCars(options={}){
         state.records.set(encodedName, checked);
       }
       if(!collectionEpochMatches(state)) throw new Error("Spins checklist replaced");
-      if(checked) ownedWheelspinBaseline.add(name); else ownedWheelspinBaseline.delete(name);
+      pendingSpinChecks.delete(name);
     }
-    spinsSaveFailed = false;
     clearPersistenceWarning();
     return true;
   }catch(error){
@@ -3354,12 +3365,13 @@ function refreshSharedCollections(keys, options={}){
     if(state){
       const prefix = state.config.prefix + state.epoch + ":";
       keys.forEach(key=>{ if(key?.startsWith(prefix)) readCollectionRecord(state, key.slice(prefix.length), localStorage.getItem(key)); });
-      if(state.epoch !== garageBaselineEpoch && draft.length){
+      const replaced = garageBaselineEpoch !== null && state.epoch !== garageBaselineEpoch;
+      if(replaced && draft.length){
         draft.forEach(change=>unsavedGarageIds.add(change.id));
         setShareStatus("Another tab replaced the garage. Export your unsaved work before reloading.", "error", {persistent:true});
       }else{
         const committed = projectCollection(state);
-        if(state.epoch !== garageBaselineEpoch) hideUndoToast();
+        if(replaced) hideUndoToast();
         const previousBaseline = garageBaseline;
         acceptGarageBaseline(committed);
         const merged = new Map(committed.map(car=>[String(car.id), car]));
@@ -3395,21 +3407,14 @@ function refreshSharedCollections(keys, options={}){
     }
   }
   if(changed("spins")){
-    const added = [...ownedWheelspinCars].filter(name=>!ownedWheelspinBaseline.has(name));
-    const removed = [...ownedWheelspinBaseline].filter(name=>!ownedWheelspinCars.has(name));
     const state = readCollection("spins", forceScan);
     if(state){
       const prefix = state.config.prefix + state.epoch + ":";
       keys.forEach(key=>{ if(key?.startsWith(prefix)) readCollectionRecord(state, key.slice(prefix.length), localStorage.getItem(key)); });
-      if(state.epoch !== ownedWheelspinBaselineEpoch && (added.length || removed.length)){
-        spinsSaveFailed = true;
+      if(state.epoch !== ownedWheelspinBaselineEpoch && pendingSpinChecks.size){
         setShareStatus("Another tab replaced the Spins checklist. Export your unsaved work before reloading.", "error", {persistent:true});
       }else{
-        ownedWheelspinCars = projectCollection(state);
-        ownedWheelspinBaseline = new Set(ownedWheelspinCars);
-        ownedWheelspinBaselineEpoch = state.epoch;
-        added.forEach(name=>ownedWheelspinCars.add(name));
-        removed.forEach(name=>ownedWheelspinCars.delete(name));
+        applySavedSpinChecks(state);
         if(options.render !== false) renderSuperWheelspinCars();
       }
     }
@@ -3495,11 +3500,8 @@ function setAllSpinBrandsCollapsed(collapsed){
 
 function toggleOwnedWheelspinCar(car){
   car = canonicalWheelspinName(car);
-  if(ownedWheelspinCars.has(car)) ownedWheelspinCars.delete(car);
-  else ownedWheelspinCars.add(car);
-  saveOwnedWheelspinCars();
-  // Collected/Remaining needs a rebuild when membership changes.
-  // All updates only this row, the brand completion state and counts.
+  saveOwnedWheelspinCars({names:[car], checked:!ownedWheelspinCars.has(car)});
+  // A check changes which rows belong in Collected or Remaining.
   if(wheelspinCollectionFilter !== "all"){
     renderSuperWheelspinCars();
     return;
@@ -3520,16 +3522,19 @@ function refreshSpinGroupComplete(section){
 function updateSpinCarRow(carName){
   const row = document.querySelector(`.spin-car[data-car="${CSS.escape(carName)}"]`);
   if(!row) return;
+  syncSpinCarCollectedState(row, row.querySelector(".spin-check"), carName);
+  const section = row.closest(".spin-group");
+  if(section) refreshSpinGroupComplete(section);
+}
+
+function syncSpinCarCollectedState(row, check, carName){
   const isOwned = ownedWheelspinCars.has(carName);
   row.classList.toggle("owned", isOwned);
-  const check = row.querySelector(".spin-check");
   if(check){
     check.setAttribute("aria-pressed", String(isOwned));
     check.setAttribute("aria-label", (isOwned ? "Mark as not collected: " : "Mark as collected: ") + carName);
     check.title = isOwned ? "Collected" : "Mark as collected";
   }
-  const section = row.closest(".spin-group");
-  if(section) refreshSpinGroupComplete(section);
 }
 
 function refreshSpinCounts(filteredCount = document.querySelectorAll("#spinGroups .spin-car").length){
@@ -3570,12 +3575,7 @@ function setVisibleSpinCarsCollected(collected){
   if(!rows.length) return;
   const names = [...rows].map(row => row.dataset.car);
   refreshSharedCollections(new Set([SPINS_HEAD_KEY]), {forceScan:true, render:false});
-  for(const name of names){
-    if(collected) ownedWheelspinCars.add(name);
-    else ownedWheelspinCars.delete(name);
-  }
-  // A bulk command sets the state for every displayed row.
-  saveOwnedWheelspinCars({explicitNames:names});
+  saveOwnedWheelspinCars({names, checked:collected});
   debouncedSpinSearch.cancel();
   renderSuperWheelspinCars();
 }
@@ -3583,7 +3583,7 @@ function setVisibleSpinCarsCollected(collected){
 let shareStatusTimer = 0;
 let persistentShareWarning = "";
 function clearPersistenceWarning(){
-  if(unsavedGarageIds.size || spinsSaveFailed || storageRecoveryCollections.size) return;
+  if(unsavedGarageIds.size || pendingSpinChecks.size || storageRecoveryCollections.size) return;
   persistentShareWarning = "";
   setShareStatus("");
 }
@@ -3607,6 +3607,7 @@ function setShareStatus(message, state="", options={}){
 }
 
 function createSetupFilePayload(garage=cars, owned=ownedWheelspinCars){
+  const modelIndex = getFh6NameInferenceIndex();
   return {
     format:"fh6-setup",
     version:1,
@@ -3614,7 +3615,7 @@ function createSetupFilePayload(garage=cars, owned=ownedWheelspinCars){
     cars:garage.map(car=>{
       const migratedName = migrateOldYearFormat(String(car.name || ""));
       return {
-        name:completeYearFromFandomData(migratedName),
+        name:completeYearFromFandomData(migratedName, modelIndex),
         cls:String(car.cls || ""),
         race:String(car.race || ""),
         note:String(car.note || ""),
@@ -3628,7 +3629,8 @@ function serializeSetupFile(garage=cars, owned=ownedWheelspinCars){
   return JSON.stringify(createSetupFilePayload(garage, owned));
 }
 
-function exportSetupFile(){
+async function exportSetupFile(){
+  if(garageMutationPending) await garageMutationQueue;
   // A peer's save may be waiting for the storage-event refresh.
   refreshSharedCollections(new Set([GARAGE_HEAD_KEY, SPINS_HEAD_KEY]), {forceScan:true});
   const contents = serializeSetupFile();
@@ -3670,46 +3672,35 @@ async function importSetupFile(){
     if(new Blob([contents]).size > MAX_SETUP_BYTES) throw new Error("invalid setup file");
     const payload = JSON.parse(contents);
     if(payload.format && payload.format !== "fh6-setup") throw new Error("invalid setup file");
+    const hasOwnedWheelspin = Object.prototype.hasOwnProperty.call(payload, "ownedWheelspin");
+    if(hasOwnedWheelspin && (!Array.isArray(payload.ownedWheelspin)
+      || !payload.ownedWheelspin.every(name=>typeof name === "string"))) throw new Error("invalid setup file");
     const importedCars = normalizeSharedSetup(payload);
     const importedOwnedWheelspin = normalizeOwnedWheelspin(payload.ownedWheelspin);
-    const hasOwnedWheelspin = Object.prototype.hasOwnProperty.call(payload, "ownedWheelspin");
-    if(hasOwnedWheelspin && !Array.isArray(payload.ownedWheelspin)) throw new Error("invalid setup file");
     await runGarageMutation(()=>{
-    if(sequence !== setupImportSequence) return;
-    if(!save({replace:true, cars:importedCars})) return;
+      if(sequence !== setupImportSequence) return;
+      if(!save({replace:true, cars:importedCars})) return;
 
-    // The pending Undo refers to a car in the garage being replaced -- it no
-    // longer makes sense once a different set of cars is loaded.
-    hideUndoToast();
-    leaveCarEditMode(false);
-    filterRace = "";
-    filterClass = "";
-    const raceFilter = document.getElementById("fRace");
-    const classFilter = document.getElementById("fClass");
-    raceFilter.value = "";
-    classFilter.value = "";
-    syncCustomSelect(raceFilter);
-    syncCustomSelect(classFilter);
-    resetGaragePage();
-    renderAll();
-    setShareStatus("Backup imported.", "success");
+      hideUndoToast();
+      leaveCarEditMode(false);
+      clearGarageFilters();
+      resetGaragePage();
+      renderAll();
+      setShareStatus("Backup imported.", "success");
 
-    // An explicit empty checklist is also a restorable snapshot. Older files
-    // without this field leave the current checklist alone.
-    if(hasOwnedWheelspin){
+      // An empty checklist can replace progress too.
+      if(!hasOwnedWheelspin) return;
       pendingWheelspinImport = importedOwnedWheelspin;
       const count = importedOwnedWheelspin.length;
       document.getElementById("wheelspinImportSub").textContent =
         count ? `This backup includes ${count} checked car${count === 1 ? "" : "s"}. Replace your Spins checklist too?`
               : "This backup has no checked cars. Replace your Spins checklist with this empty one?";
       showOverlay("wheelspinImportOverlay", "wheelspinImportYes");
-    }
     });
   }catch(error){
     if(sequence === setupImportSequence) setShareStatus(error?.name === "NotReadableError" ? "The backup couldn't be read. Choose it again." : "Invalid backup file.", "error");
   }finally{
-    // Clearing the native file input lets selecting the exact same backup
-    // again fire a new change event (browsers otherwise keep the old value).
+    // Allow the same backup file to be selected again.
     if(sequence === setupImportSequence) input.value = "";
   }
 }
@@ -3757,12 +3748,13 @@ function normalizeSharedSetup(payload){
     if(typeof car.name !== "string" || !car.name.trim()) throw new Error("invalid setup");
     if(!CLASS_ORDER.includes(car.cls) || !RACE_ORDER.includes(car.race)) throw new Error("invalid setup");
     if(typeof car.note !== "string") throw new Error("invalid setup");
+    if(car.disliked !== undefined && typeof car.disliked !== "boolean") throw new Error("invalid setup");
     return {
       name:car.name.trim(),
       cls:car.cls,
       race:car.race,
       note:car.note,
-      disliked:Boolean(car.disliked)
+      disliked:car.disliked ?? false
     };
   });
   return validated.map(car=>({id:mintCarId(), ...car}));
@@ -4039,19 +4031,31 @@ async function fetchFh6CarData(){
   };
 }
 
-function completeYearFromFandomData(name){
-  if(!fh6CarsByModelName || typeof name !== "string" || /^\d{4}\s/.test(name.trim())) return name;
-  const matches = fh6CarsByModelName.get(normalizeCarSearch(name));
+function getFh6NameInferenceIndex(){
+  // A peer can verify a newer roster while Garage waits for its write lock.
+  if(fh6CarsByModelName && fh6ModelIndexRevisionId !== null
+    && (loadCachedFh6CarData()?.sourceRevisionId ?? 0) > fh6ModelIndexRevisionId){
+    fh6CarsByModelName = null;
+    fh6ModelIndexRevisionId = null;
+  }
+  return fh6CarsByModelName;
+}
+
+function completeYearFromFandomData(name, modelIndex=getFh6NameInferenceIndex()){
+  if(!modelIndex || typeof name !== "string" || /^\d{4}\s/.test(name.trim())) return name;
+  const matches = modelIndex.get(normalizeCarSearch(name));
   return matches?.length === 1 ? matches[0].name : name;
 }
 
 function completeMissingYearsFromFandomData(){
   if(!fh6CarsByModelName?.size) return;
   return runGarageMutation(()=>{
+    const modelIndex = getFh6NameInferenceIndex();
+    if(!modelIndex?.size) return;
     let anyCompleted = false;
     let editingNameCompletion = null;
     cars = cars.map(car=>{
-      const completedName = completeYearFromFandomData(car.name);
+      const completedName = completeYearFromFandomData(car.name, modelIndex);
       if(completedName === car.name) return car;
       anyCompleted = true;
       if(car.id === editingCarId){
@@ -4122,12 +4126,14 @@ function saveCachedFh6CarData(carsData, revisionId){
   }catch(e){ /* non-critical, suggestions just won't be cached */ }
 }
 
-function applyFh6CarData(carsData, {verified=false}={}){
+function applyFh6CarData(carsData, {verified=false, revisionId=null}={}){
   // Cached suggestions are usable while verification is pending. Year inference can change saved names.
   fh6CarsByModelName = verified ? new Map() : null;
+  fh6ModelIndexRevisionId = verified ? revisionId : null;
   if(fh6CarData !== carsData){
     fh6CarData = carsData;
     carMetaByName = new Map(carsData.map(car => [car.name.toLowerCase(), car]));
+    updateClassFromName();
     renderCarSuggestions();
   }
   if(!verified) return;
@@ -4170,27 +4176,36 @@ function showCarDataNotice(message, state=""){
 }
 
 async function fillCarSuggestions(){
-  const cached = loadCachedFh6CarData();
+  let cached = loadCachedFh6CarData();
   if(cached) applyFh6CarData(cached.cars);
   setCarDatabaseStatus(cached ? "cached" : "loading");
-  let minimumRevisionId = cached?.sourceRevisionId ?? 0;
 
+  // Another tab can refresh the shared cache during either request.
+  const useNewerCache = ()=>{
+    const shared = loadCachedFh6CarData();
+    if((shared?.sourceRevisionId ?? 0) <= (cached?.sourceRevisionId ?? 0)) return;
+    cached = shared;
+    applyFh6CarData(cached.cars);
+  };
+  let latestRevisionId = null;
   if(cached && cached.isFresh && cached.revisionId !== null){
-    const latestRevisionId = await fetchFh6CarRevisionId();
+    latestRevisionId = await fetchFh6CarRevisionId();
+    useNewerCache();
     if(latestRevisionId !== null && latestRevisionId === cached.revisionId){
-      applyFh6CarData(cached.cars, {verified:true});
+      applyFh6CarData(cached.cars, {verified:true, revisionId:cached.revisionId});
       setCarDatabaseStatus("ready");
       return;
     }
-    minimumRevisionId = Math.max(minimumRevisionId, latestRevisionId ?? 0);
   }
 
   try{
     const snapshot = await fetchFh6CarData();
+    useNewerCache();
+    const minimumRevisionId = Math.max(cached?.sourceRevisionId ?? 0, latestRevisionId ?? 0);
     if((snapshot.revisionId ?? 0) < minimumRevisionId){
       throw new Error("Fandom returned an older or unversioned car list");
     }
-    applyFh6CarData(snapshot.cars, {verified:snapshot.revisionId !== null});
+    applyFh6CarData(snapshot.cars, {verified:snapshot.revisionId !== null, revisionId:snapshot.revisionId});
     saveCachedFh6CarData(snapshot.cars, snapshot.revisionId);
     setCarDatabaseStatus("ready");
     if(cached && cached.revisionId !== null && snapshot.revisionId !== null && snapshot.revisionId !== cached.revisionId){
@@ -4198,6 +4213,7 @@ async function fillCarSuggestions(){
     }
   }catch(e){
     console.error("Could not update FH6 car suggestions", e);
+    useNewerCache();
     setCarDatabaseStatus(cached ? "offline" : "unavailable");
     showCarDataNotice(cached
       ? "Using saved car suggestions. The update is unavailable."
@@ -4214,27 +4230,26 @@ function renderCarSuggestions(){
   const input = document.getElementById("newName");
   const query = normalizeCarSearch(input.value);
   if(!panel) return;
-  if(query.length < 2 || document.activeElement !== input){
+  if(carSuggestionsDismissed || query.length < 2 || document.activeElement !== input){
     hideCarSuggestions();
     return;
   }
 
   const highlightedName = currentSuggestions[activeSuggestionIndex]?.name;
+  const compactQuery = query.replace(/\s+/g, "");
   currentSuggestions = fh6CarData
-    .map(car => ({car, score: carSearchScore(car, query)}))
+    .map(car => ({car, score: carSearchScore(car, query, compactQuery)}))
     .filter(result => Number.isFinite(result.score))
     .sort((a,b)=> a.score - b.score || a.car.name.localeCompare(b.car.name))
-    .map(result => result.car)
-    .slice(0, 8);
+    .slice(0, 8)
+    .map(result => result.car);
   activeSuggestionIndex = currentSuggestions.findIndex(car => car.name === highlightedName);
   const frag = document.createDocumentFragment();
   currentSuggestions.forEach((car, index)=>{
     const button = document.createElement("button");
     button.type = "button";
     button.className = "suggestion" + (index === activeSuggestionIndex ? " active" : "");
-    // Focus never actually leaves the input (that's the point of a combobox),
-    // so each option needs a stable id for aria-activedescendant to point at,
-    // and role=option to be announced as one.
+    // Keep focus on the input and identify options through aria-activedescendant.
     button.id = "carSuggestion-" + index;
     button.setAttribute("role", "option");
     button.setAttribute("aria-selected", String(index === activeSuggestionIndex));
@@ -4294,9 +4309,6 @@ function hideCarSuggestions(){
   setCarSuggestionsLayerOpen(false);
   if(input){
     input.setAttribute("aria-expanded", "false");
-    // Must go with the options themselves -- an activedescendant pointing at
-    // an id that no longer exists leaves the field permanently claiming a
-    // current option in a list it has just told the user is closed.
     input.removeAttribute("aria-activedescendant");
   }
 }
@@ -4315,6 +4327,7 @@ function selectCarSuggestion(index){
   setCarNameError(false);
   const input = document.getElementById("newName");
   input.value = car.name;
+  carSuggestionsDismissed = true;
   hideCarSuggestions();
   updateClassFromName();
   syncInputClearButtons();
@@ -4330,7 +4343,7 @@ document.getElementById("newClass").addEventListener("change", ()=>{
 });
 
 function updateClassFromName(){
-  if(editingCarId !== null || carClassManuallySelected) return;
+  if(editingCarId !== null || editingRemovedCarId !== null || carClassManuallySelected) return;
   const rawName = document.getElementById("newName").value.trim();
   const name = rawName.toLowerCase();
   const query = normalizeCarSearch(rawName);
@@ -4343,10 +4356,10 @@ function updateClassFromName(){
   }
 }
 
-function renderAll(){
+function renderAll(sortedCars){
   renderGauge();
   renderChips();
-  renderList();
+  renderList(sortedCars);
   renderGrid();
 }
 
@@ -4476,9 +4489,7 @@ function startCarEdit(id){
   input.setSelectionRange(input.value.length, input.value.length);
 }
 
-// Split a leading model year for consistent Garage and Spins name display.
 function splitCarNameYear(name){
-  // Coerce the fallback too, so callers always receive string fields.
   const text = String(name || "");
   const match = text.match(/^(\d{4})\s+(.+)$/);
   return match ? {year: match[1], rest: match[2]} : {year: "", rest: text};
@@ -4545,26 +4556,30 @@ function resetGaragePage(){
   garagePageFilterKey = null;
 }
 
-// Position the next render at a changed/restored car. The caller still performs
-// one renderAll, so locating the page does not add a second DOM rebuild.
+function clearGarageFilters(){
+  filterRace = "";
+  filterClass = "";
+  for(const id of ["fRace", "fClass"]){
+    const select = document.getElementById(id);
+    select.value = "";
+    syncCustomSelect(select);
+  }
+}
+
+// Locate the car's page and pass the sorted list to the next render.
 function showCarOnPage(id){
   let list = filteredGarageCars();
   let index = list.findIndex(car=>car.id === id);
   if(index < 0 && cars.some(car=>car.id === id)){
-    filterRace = "";
-    filterClass = "";
-    const race = document.getElementById("fRace"), cls = document.getElementById("fClass");
-    race.value = "";
-    cls.value = "";
-    syncCustomSelect(race);
-    syncCustomSelect(cls);
+    clearGarageFilters();
     list = filteredGarageCars();
     index = list.findIndex(car=>car.id === id);
   }
-  if(index < 0) return false;
-  garagePageFilterKey = garageFilterKey();
-  garagePage = Math.floor(index / GARAGE_PAGE_SIZE);
-  return true;
+  if(index >= 0){
+    garagePageFilterKey = garageFilterKey();
+    garagePage = Math.floor(index / GARAGE_PAGE_SIZE);
+  }
+  return list;
 }
 
 function changeGaragePage(step, event){
@@ -4611,7 +4626,7 @@ function renderGaragePagination(count){
   }
 }
 
-function renderList(){
+function renderList(list = filteredGarageCars()){
   const wrap = document.getElementById("carList");
   wrap.innerHTML = "";
   const filterKey = garageFilterKey();
@@ -4619,22 +4634,18 @@ function renderList(){
     garagePage = 0;
     garagePageFilterKey = filterKey;
   }
-  const list = filteredGarageCars();
   garagePageCount = Math.max(1, Math.ceil(list.length / GARAGE_PAGE_SIZE));
   garagePage = Math.min(garagePage, garagePageCount - 1);
   renderGaragePagination(list.length);
 
   if(list.length===0){
     const empty = document.createElement("div"); empty.className="empty";
-    // A visual anchor so the state reads as a designed screen rather than a
-    // sentence adrift in a large empty panel.
     empty.innerHTML = cars.length===0
       ? `<svg class="empty-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16 L3 8 L7 8 L9 5 L15 5 L17 8 L21 8 L21 16 Z"/><circle cx="7.5" cy="16" r="2"/><circle cx="16.5" cy="16" r="2"/></svg><b>Your garage is empty</b>Add your first car above to start tracking coverage.`
       : `<svg class="empty-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><b>No cars match this filter</b>Clear a filter above to see more.`;
     wrap.appendChild(empty);
     return;
   }
-  // Assemble rows off-DOM and insert the completed fragment together.
   const fragment = document.createDocumentFragment();
   list.slice(garagePage * GARAGE_PAGE_SIZE, (garagePage + 1) * GARAGE_PAGE_SIZE).forEach(c=>{
     const row = document.createElement("div"); row.className="row" + (c.disliked ? " disliked" : "");
@@ -4642,10 +4653,8 @@ function renderList(){
     row.style.setProperty("--row-accent", RACE_COLOR[c.race] || "transparent");
     if(c.id === editingCarId) row.classList.add("editing");
     const name = document.createElement("div"); name.className="name";
-    // Keep the full name available as a tooltip when the model text is truncated.
     name.title = c.name;
     const {year, rest} = splitCarNameYear(c.name);
-    // Show a trailing Forza Edition or Welcome Pack suffix as its own name badge.
     const isForzaEdition = /\bForza Edition$/i.test(rest);
     const isWelcomePack = /\bWelcome Pack$/i.test(rest);
     const restWithoutEdition = rest
@@ -4664,7 +4673,6 @@ function renderList(){
       editionSpan.title = isForzaEdition ? "Forza Edition" : "Welcome Pack";
       name.appendChild(editionSpan);
     }
-    // Use filled class chips and quieter outline race chips; the row accent carries the race colour.
     const clsColor = CLASS_COLOR[c.cls] || "#2A2D38";
     const clsB = document.createElement("span"); clsB.className="badge badge-class"; clsB.textContent=c.cls;
     clsB.style.backgroundColor = clsColor;
@@ -4826,8 +4834,7 @@ function buildSpinCarSearchText(car){
   ].join(" ").toLowerCase();
 }
 function spinCarSearchText(car){
-  // Plain-string entries are still supported (see spinCarName) but can't key
-  // a WeakMap, so they just take the uncached path.
+  // Legacy string entries cannot be WeakMap keys.
   if(!car || typeof car !== "object") return buildSpinCarSearchText(car);
   let text = spinSearchTextCache.get(car);
   if(text === undefined){
@@ -5022,9 +5029,7 @@ function renderSuperWheelspinCars(){
     group.cars.forEach(carInfo => {
       const car = spinCarName(carInfo);
       const perks = spinCarPerks(carInfo);
-      const match = car.match(/^(\d{4})\s+(.+)$/);
-      const year = match ? match[1] : "";
-      const fullModel = match ? match[2] : car;
+      const {year, rest:fullModel} = splitCarNameYear(car);
       const isForzaEdition = /Forza Edition/i.test(fullModel);
       const isWelcomePack = /Welcome Pack/i.test(fullModel);
       const model = fullModel
@@ -5033,8 +5038,6 @@ function renderSuperWheelspinCars(){
       const item = document.createElement("li");
       item.className = "spin-car";
       item.dataset.car = car;
-      const isOwned = ownedWheelspinCars.has(car);
-      if(isOwned) item.classList.add("owned");
       const yearLabel = document.createElement("span");
       yearLabel.className = "spin-year";
       yearLabel.textContent = year;
@@ -5068,9 +5071,7 @@ function renderSuperWheelspinCars(){
       check.type = "button";
       check.className = "spin-check";
       check.appendChild(iconNode(CHECK_ICON));
-      check.setAttribute("aria-pressed", String(isOwned));
-      check.setAttribute("aria-label", (isOwned ? "Mark as not collected: " : "Mark as collected: ") + car);
-      check.title = isOwned ? "Collected" : "Mark as collected";
+      syncSpinCarCollectedState(item, check, car);
       if(car === focusName) focusTarget = check;
       tail.appendChild(check);
 
@@ -5123,8 +5124,6 @@ document.addEventListener("keydown", event=>{
     .filter(node => node.offsetParent !== null);
   if(!focusable.length) return;
   const first = focusable[0], last = focusable[focusable.length - 1];
-  // Focus sitting outside the dialog entirely (e.g. it was moved by something
-  // else while the dialog was open) is pulled back in rather than left loose.
   if(!overlay.contains(document.activeElement)){
     event.preventDefault();
     first.focus();
@@ -5144,8 +5143,7 @@ function showOverlay(overlayId, focusId){
   if(!openOverlayElement()){
     lastModalFocusTarget = captureTrackerFocus();
   }
-  // A delayed import can arrive while Coverage is open. Keep one active dialog
-  // and retain the original return target when replacing the current dialog.
+  // A delayed dialog can replace the open one without losing its return focus.
   document.querySelectorAll('.overlay.show').forEach(other=>{
     if(other === overlay) return;
     other.classList.remove("show");
@@ -5415,8 +5413,7 @@ function undoDelete(){
       saved = save({changedIds:[restored.id]});
     }
     hideUndoToast();
-    showCarOnPage(restored.id);
-    renderAll();
+    renderAll(showCarOnPage(restored.id));
     requestGarageFocus(()=>garageCarFocusTarget(restored.id));
     if(saved) setShareStatus(existing ? "Car is already in your garage." : "Restored.", "success");
   });
@@ -5446,8 +5443,7 @@ document.getElementById("carList").addEventListener("click", event=>{
     if(!car) return;
     car.disliked = disliked;
     save({changedIds:[id]});
-    // A set-aside toggle changes coverage and this row, but not sorting or filters.
-    // Update the row in place to preserve hover and keyboard focus.
+    // Preserve focus by updating the row in place.
     const currentRow = document.querySelector(`.row[data-id="${CSS.escape(String(id))}"]`);
     if(currentRow) updateCarRowFlag(currentRow, car);
     renderGauge();
@@ -5467,7 +5463,7 @@ document.getElementById("carList").addEventListener("click", event=>{
     const baseline = garageBaseline.get(storedId)?.car;
     const conflicts = garageDraftConflicts.get(storedId);
     cars = cars.filter(item => item.id !== id);
-    if(editingCarId === id) leaveCarEditMode(false);
+    if((editingCarId ?? editingRemovedCarId) === id) leaveCarEditMode(false);
     save({changedIds:[id]});
     renderAll();
     const failedDelete = Boolean(baseline && garageBaseline.has(storedId));
@@ -5545,20 +5541,14 @@ function startEngine(){
 
   ignitionBtn.disabled = true;
   setIgnitionPressed(true);
-  // The bulb-check phase has no class of its own -- it IS the window during
-  // which every .tell carries .is-lit (see below). An earlier "bulb-check"
-  // class was added and removed here but no stylesheet rule ever matched it.
   cluster.classList.add("engine-cranking");
   needleRpm.classList.add("sweep", "needle-lit");
   needleFuel.classList.add("sweep", "needle-lit");
 
-  // Bulb check: every telltale lights up together, the same way a real cluster
-  // lights every warning lamp for a moment on ignition to prove the bulbs work.
   bulbCheckTells.forEach(tell => tell.classList.add("is-lit"));
 
   setTimeout(()=> cluster.classList.remove("engine-cranking"), 420);
   setTimeout(()=>{
-    // After the bulb check, keep only the decorative belt and brake lamps lit.
     bulbCheckTells.forEach(tell=>{
       if(!staysLitTells.includes(tell)) tell.classList.remove("is-lit");
     });
@@ -5574,9 +5564,7 @@ function startEngine(){
 }
 
 function readCurrentRotationDeg(el){
-  // While a needle's idle-flutter keyframe animation is running, its CSS
-  // transform is only available as a resolved matrix() -- there's no other
-  // way to ask "what angle are you at right now, mid-oscillation".
+  // Read the needle angle from the animated transform matrix.
   const computed = getComputedStyle(el).transform;
   if(!computed || computed === "none") return -110;
   const match = computed.match(/^matrix\(([^)]+)\)$/);
@@ -5619,8 +5607,7 @@ function stopEngine(){
   });
 
   setTimeout(()=>{
-    // Hand control back to the stylesheet now that the power-down motion has
-    // finished, so a future start-engine sweep isn't fighting leftover inline styles.
+    // Remove inline styles so the next ignition can use the CSS animation.
     needleRpm.style.animation = "";
     needleRpm.style.transform = "";
     needleFuel.style.animation = "";
@@ -5648,18 +5635,24 @@ const debouncedNameSuggestions = debounce(()=>{
 }, 120);
 document.getElementById("newName").addEventListener("input", ()=>{
   if(document.getElementById("newName").value.trim()) setCarNameError(false);
-  activeSuggestionIndex = -1;
+  carSuggestionsDismissed = false;
+  hideCarSuggestions();
   syncInputClearButtons();
   debouncedNameSuggestions();
 });
 document.getElementById("newName").addEventListener("change", updateClassFromName);
 document.getElementById("newName").addEventListener("keydown", (e)=>{
+  if(e.isComposing) return;
   if(e.key === "Escape"){
+    carSuggestionsDismissed = true;
     hideCarSuggestions();
     return;
   }
   // Arrow keys must use the current query even if the typing debounce has not run yet.
-  if(e.key === "ArrowDown" || e.key === "ArrowUp") renderCarSuggestions();
+  if(e.key === "ArrowDown" || e.key === "ArrowUp"){
+    carSuggestionsDismissed = false;
+    renderCarSuggestions();
+  }
   if(currentSuggestions.length === 0) return;
   if(e.key === "ArrowDown"){
     e.preventDefault();
@@ -5749,45 +5742,54 @@ document.getElementById("addBtn").onclick = ()=>{
   const cls = document.getElementById("newClass").value;
   const race = document.getElementById("newRace").value;
   const note = document.getElementById("newNote").value.trim();
+  const draft = {name, cls, race, note};
   let changedId = editingCarId;
   let resolvedConflictId;
+  let garageReadFailed = false;
   const wasEditing = editingCarId !== null;
   if(editingCarId !== null){
     // An edit form can outlive another tab's save. Read the committed car
     // before writing, including records whose storage event is still queued.
     const state = readCollection("garage");
-    if(!state) return;
-    const latestCar = projectCollection(state).find(car=>car.id === editingCarId)
-      || (state.epoch === garageBaselineEpoch && unsavedGarageIds.has(String(editingCarId)) && !garageBaseline.has(String(editingCarId))
-        && !garageDraftConflicts.get(String(editingCarId))?.has("removed")
-        ? cars.find(car=>car.id === editingCarId) : null);
+    garageReadFailed = !state;
     const index = cars.findIndex(car=>car.id === editingCarId);
-    if(index < 0 || !latestCar){
-      editingRemovedCarId = editingCarId;
+    const stagedCar = cars[index];
+    const id = String(editingCarId);
+    const pendingConflicts = garageDraftConflicts.get(id) || new Set();
+    const hasStagedDraft = unsavedGarageIds.has(id);
+    const latestCar = state
+      ? projectCollection(state).find(car=>car.id === editingCarId)
+        || (state.epoch === garageBaselineEpoch && hasStagedDraft && !garageBaseline.has(id) ? stagedCar : null)
+      : garageBaseline.get(id)?.car || stagedCar;
+    if(!stagedCar || !latestCar || pendingConflicts.has("removed")){
+      // Use a local ID so another tab can restore the deleted row independently.
+      const draftId = mintCarId();
+      const disliked = stagedCar?.disliked ?? editingCarSnapshot?.disliked ?? false;
+      discardGarageDraft(id);
+      cars.push({id:draftId, ...draft, disliked});
+      unsavedGarageIds.add(draftId);
+      garageDraftConflicts.set(draftId, new Set(["removed"]));
+      editingRemovedCarId = draftId;
       editingCarId = null;
       editingCarSnapshot = null;
       editingCarConflictVersion = null;
       document.querySelector(".addrow").classList.remove("editing");
       document.getElementById("addBtn").textContent = "Add car";
       document.getElementById("cancelEditBtn").hidden = false;
+      renderAll(showCarOnPage(draftId));
       setShareStatus("This car was removed in another tab. Your draft is still here; use Add car to save it as a new entry.", "error", {persistent:true});
       return;
     }
-    const draft = {name, cls, race, note};
     const original = editingCarSnapshot || latestCar;
-    const id = String(editingCarId);
-    const pendingConflicts = garageDraftConflicts.get(id) || new Set();
-    const hasStagedDraft = unsavedGarageIds.has(id);
-    const stagedCar = cars[index];
     const fields = Object.keys(draft).filter(field=>draft[field] !== original[field]
       || (draft[field] !== latestCar[field]
         && (pendingConflicts.has(field) || (hasStagedDraft && stagedCar[field] === draft[field]))));
-    const conflicts = fields.filter(field=>{
+    const conflicts = state ? fields.filter(field=>{
       const changedSinceEdit = latestCar[field] !== original[field];
       const wasStagedOnOpen = hasStagedDraft && stagedCar[field] === original[field];
       return latestCar[field] !== draft[field]
         && (pendingConflicts.has(field) || (changedSinceEdit && !wasStagedOnOpen));
-    });
+    }) : [];
     const conflictVersion = JSON.stringify(conflicts.map(field=>[field, latestCar[field], draft[field]]));
     if(conflicts.length && editingCarConflictVersion !== conflictVersion){
       editingCarConflictVersion = conflictVersion;
@@ -5799,18 +5801,23 @@ document.getElementById("addBtn").onclick = ()=>{
     editingCarConflictVersion = null;
     cars[index] = {...latestCar, disliked:stagedCar.disliked,
       ...Object.fromEntries(fields.map(field=>[field, draft[field]]))};
+    if(garageReadFailed){
+      // Include the submitted edit in backups and confirm conflicts when reads resume.
+      if(garageChanges([id]).length) unsavedGarageIds.add(id);
+      else{
+        unsavedGarageIds.delete(id);
+        garageDraftConflicts.delete(id);
+      }
+    }
   }else{
     if(editingRemovedCarId !== null){
-      const retiredId = String(editingRemovedCarId);
-      cars = cars.filter(car=>String(car.id) !== retiredId);
-      unsavedGarageIds.delete(retiredId);
-      garageDraftConflicts.delete(retiredId);
+      discardGarageDraft(String(editingRemovedCarId));
       editingRemovedCarId = null;
     }
     changedId = mintCarId();
-    cars.push({id:changedId, name, cls, race, note, disliked:false});
+    cars.push({id:changedId, ...draft, disliked:false});
   }
-  const saved = save({changedIds:[changedId], resolvedConflictId});
+  const saved = !garageReadFailed && save({changedIds:[changedId], resolvedConflictId});
   if(saved && wasEditing) leaveCarEditMode(false);
   else if(saved){
     document.getElementById("newName").value="";
@@ -5825,8 +5832,7 @@ document.getElementById("addBtn").onclick = ()=>{
     document.getElementById("addBtn").textContent = "Save";
     document.getElementById("cancelEditBtn").hidden = false;
   }
-  showCarOnPage(changedId);
-  renderAll();
+  renderAll(showCarOnPage(changedId));
   if(document.activeElement === document.body || document.activeElement === origin){
     requestGarageFocus(()=>!saved ? nameInput : wasEditing
       ? document.querySelector(`#carList .row[data-id="${CSS.escape(String(changedId))}"] [data-action="edit"]`) || nameInput
@@ -5844,11 +5850,7 @@ document.getElementById("cancelEditBtn").onclick = ()=>{
     const discard = hasDraft();
     const wasRemoved = editingRemovedCarId !== null;
     if(discard){
-      const saved = garageBaseline.get(id)?.car;
-      cars = saved ? cars.map(car=>String(car.id) === id ? storedCarCopy(saved) : car)
-        : cars.filter(car=>String(car.id) !== id);
-      unsavedGarageIds.delete(id);
-      garageDraftConflicts.delete(id);
+      discardGarageDraft(id);
       refreshSharedCollections(new Set([GARAGE_HEAD_KEY]), {render:false});
     }
     leaveCarEditMode(!discard);
@@ -5871,8 +5873,6 @@ document.getElementById("resetBtn").onclick = ()=>{
   if(!confirm("Clear all cars? This can't be undone.")) return;
   return runGarageMutation(()=>{
   if(!save({replace:true, cars:[]})) return;
-  // A single-car Undo toast can't survive a wholesale wipe -- restoring one
-  // row into a just-cleared garage would be nonsense.
   hideUndoToast();
   leaveCarEditMode(false);
   resetGaragePage();
@@ -5889,17 +5889,11 @@ syncInputClearButtons();
 
 loadOwnedWheelspinCars();
 loadCollapsedSpinBrands();
-// Dirt Routes is pure static reference content (surface mixes never change
-// at runtime) -- render it once here rather than on every renderAll(), which
-// fires on every unrelated garage-car add/edit/delete/import.
+// Dirt Routes is static and only needs an initial render.
 renderDirtRoutes();
-// Render Spins initially here; its own search, checklist and collapse actions handle later updates.
 renderSpinLegend();
 renderSuperWheelspinCars();
 initSpinLegendAnchor();
-// Garage is the tab that opens, so this is a no-op on first paint -- it's
-// here so the gauge's shown/hidden state is derived from one place rather
-// than depending on the markup's initial classes staying in sync by hand.
 syncGaugeVisibility("garage");
 
 load();
@@ -5978,18 +5972,13 @@ drawMomijiLogo("devMomijiIcon", 16);
     handle.focus();
   });
 })();
-// Scoped to [data-dev-season] specifically, not every button in the panel --
-// the handle above is also a <button>, and giving it no data-dev-season
-// attribute is what keeps this loop from wiring a click handler onto it too.
 document.querySelectorAll("#devSeasonPanel button[data-dev-season]").forEach(btn => {
   btn.onclick = () => {
     if(sakuraBurstRunning) return;
     const forcedSeason = btn.dataset.devSeason;
     const realGetLiveSeason = getLiveSeason;
     getLiveSeason = () => forcedSeason;
-    // Restored the moment the burst itself ends, not on a fixed 5s timer that
-    // outlived the 4.4s burst -- that left a ~600ms window where the logo
-    // easter egg would have played the forced season instead of the real one.
+    // Restore the live season as soon as the preview ends.
     triggerSakuraBurst(() => { getLiveSeason = realGetLiveSeason; });
   };
 });
