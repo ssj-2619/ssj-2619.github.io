@@ -1043,9 +1043,7 @@
     display:flex; justify-content:space-between; align-items:center; gap:16px; margin-top:24px;
     font-family:'JetBrains Mono',monospace; font-size:10.5px; font-weight:500; letter-spacing:.02em; color:#7B7F8A;
   }
-  /* Left free to wrap; the action beside it is not. On a narrow screen
-     "Clear all data" was breaking across two lines mid-phrase. */
-  /* Keep the destructive reset control readable while visually secondary. */
+  /* Let the status wrap on narrow screens while keeping the reset label intact. */
   .foot button{
     background:none; border:none; color:#7B7F8A; text-decoration:underline; cursor:pointer;
     /* Inherit font weight explicitly instead of the button default requesting an unloaded weight. */
@@ -1235,7 +1233,7 @@
         </button>
         <h1>motor<span class="wordmark-light">pool</span></h1>
         <!-- Use +0.1 for a new capability, +0.01 for a small feature and _N for fixes. -->
-        <span class="build-tag">v1.17</span>
+        <span class="build-tag">v1.17_1</span>
       </div>
       <div class="sub">A CAR TRACKER FOR FORZA HORIZON 6</div>
     </div>
@@ -1378,10 +1376,10 @@
   </div>
     <div class="share-icons-wrap">
       <div class="share-icons">
-        <button class="icon-btn" id="exportSetupFile" type="button" aria-label="Export garage to a backup file" title="Export backup (save)">
+        <button class="icon-btn" id="exportSetupFile" type="button" aria-label="Export garage and Spins &amp; Unlocks to a backup file" title="Export backup (save)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"></path><path d="M7 3v4a1 1 0 0 0 1 1h7"></path></svg>
         </button>
-        <button class="icon-btn" id="importSetupTrigger" type="button" aria-label="Import garage from a backup file" title="Import backup (load)">
+        <button class="icon-btn" id="importSetupTrigger" type="button" aria-label="Import garage and optionally Spins &amp; Unlocks from a backup file" title="Import backup (load)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
         </button>
         <input class="setup-file-input" id="setupFileInput" type="file" accept=".txt,text/plain,application/json" aria-label="Import garage backup file" tabindex="-1" hidden>
@@ -1447,7 +1445,7 @@
 
     <div class="foot">
       <span>Car database powered by the Forza Wiki (FH6)</span>
-      <button id="resetBtn">Clear all data</button>
+      <button id="resetBtn">Clear garage</button>
     </div>
   </div>
 
@@ -1543,20 +1541,20 @@
 <div class="overlay" id="overlay" aria-hidden="true">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <h2 id="modalTitle">Road Racing · X</h2>
-    <div class="sub" id="modalSub">2 cars</div>
+    <div class="sub" id="modalSub" aria-live="polite">2 cars</div>
     <ul id="modalList" tabindex="0" aria-labelledby="modalTitle" aria-describedby="modalSub"></ul>
     <button class="close" id="modalClose">Close</button>
   </div>
 </div>
 
 <div class="overlay" id="wheelspinImportOverlay" aria-hidden="true">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="wheelspinImportTitle">
-    <h2 id="wheelspinImportTitle">Import Super Wheelspin collection too?</h2>
-    <div class="sub" id="wheelspinImportSub">This backup also includes a Super Wheelspin checklist.</div>
-    <p class="wheelspin-import-note">It's usually account-specific — only bring it in if you actually want to overwrite your own checklist with theirs.</p>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="wheelspinImportTitle" aria-describedby="wheelspinImportSub wheelspinImportNote">
+    <h2 id="wheelspinImportTitle">Replace Spins &amp; Unlocks checklist?</h2>
+    <div class="sub" id="wheelspinImportSub"></div>
+    <p class="wheelspin-import-note" id="wheelspinImportNote">Your garage has been imported. Replacing the checklist will overwrite all your current Spins &amp; Unlocks progress.</p>
     <div class="wheelspin-import-actions">
-      <button class="wheelspin-import-btn primary" id="wheelspinImportYes" type="button">Yes, import it</button>
-      <button class="wheelspin-import-btn" id="wheelspinImportNo" type="button">No, garage only</button>
+      <button class="wheelspin-import-btn primary" id="wheelspinImportYes" type="button">Replace checklist</button>
+      <button class="wheelspin-import-btn" id="wheelspinImportNo" type="button">Keep mine</button>
     </div>
   </div>
 </div>
@@ -1738,177 +1736,177 @@ const SPIN_PERK_META = {
 // Shared order for row badges and both legends.
 const SPIN_PERK_ORDER = ["credits150","credits250","unlock","regular","regular3","super"];
 const SPIN_UNLOCK_CARS = [
-  ["1969 Toyota 2000GT",["credits250","regular","regular3","super"]],
-  ["2019 Aston Martin Valhalla Concept Car",["regular3","super"]],
-  ["2023 Aston Martin Valkyrie",["regular3","super"]],
-  ["2013 Ferrari LaFerrari",["regular3","super"]],
-  ["2020 Ferrari SF90 Stradale",["regular3","super"]],
-  ["2020 Gordon Murray Automotive T.50",["regular3","super"]],
-  ["2012 Hennessey Venom GT",["regular3","super"]],
-  ["2021 Hennessey Venom F5",["regular3","super"]],
-  ["2011 Koenigsegg Agera",["regular3","super"]],
-  ["2015 Koenigsegg One:1",["regular3","super"]],
-  ["2016 Koenigsegg Regera",["regular3","super"]],
-  ["2017 Koenigsegg Agera RS",["regular3","super"]],
-  ["2020 Koenigsegg Jesko",["regular3","super"]],
-  ["2013 Lamborghini Veneno",["regular3","super"]],
-  ["2016 Lamborghini Centenario LP 770-4",["regular3","super"]],
-  ["2018 Lamborghini Aventador SVJ",["regular3","super"]],
-  ["2020 Lamborghini Sian Roadster",["regular3","super"]],
-  ["2021 Lamborghini Countach LPI 800-4",["regular3","super"]],
-  ["2021 Lamborghini Aventador LP 780-4 Ultimae",["regular3","super"]],
-  ["2024 Lamborghini Revuelto",["regular3","super"]],
-  ["2020 Lotus Evija",["regular3","super"]],
-  ["1991 Mazda #55 Mazda 787B",["credits250","regular3","super"]],
-  ["2013 McLaren P1",["regular3","super"]],
-  ["2019 McLaren Speedtail",["regular3","super"]],
-  ["1983 Nissan #11 Tomica Skyline Turbo Super Silhouette",["credits250","regular3","super"]],
-  ["1998 Nissan #23 Pennzoil NISMO Skyline GT-R",["credits250","regular3","super"]],
-  ["2010 Pagani Zonda Cinque Roadster",["regular3","super"]],
-  ["2016 Pagani Huayra BC Coupe",["regular3","super"]],
-  ["2021 Rimac Nevera",["regular3","super"]],
-  ["2019 Zenvo TSR-S",["regular3","super"]],
-  ["2025 Ferrari F80",["regular3","super"]],
-  ["1964 Aston Martin DB5",["regular","super"]],
-  ["2023 BMW M2 Forza Edition",["credits250","regular","super"]],
-  ["1962 Ferrari 250 GT Berlinetta Lusso",["credits150","regular","super"]],
-  ["1967 Ferrari 275 GTB4 Spider",["regular","super"]],
-  ["1969 Ferrari Dino 246 GT",["regular","super"]],
-  ["1961 Jaguar E-type",["regular","super"]],
-  ["1967 Lamborghini Miura P400",["credits150","regular","super"]],
-  ["2010 Lexus LFA Forza Edition",["credits250","regular","super"]],
-  ["2021 Mercedes-AMG One",["regular3","super"]],
-  ["1954 Mercedes-Benz 300 SL Coupe",["credits150","regular","super"]],
-  ["1990 Mercedes-Benz 190 E 2.5-16 Evolution II Forza Edition",["credits250","regular","super"]],
-  ["2005 Mitsubishi #1 Sierra Sierra Enterprises",["credits250","regular","super"]],
-  ["1989 Nissan S-Cargo Forza Edition",["credits250","regular","super"]],
-  ["2012 Nissan GT-R Black Edition (R35) Forza Edition",["credits250","regular","super"]],
-  ["1970 Porsche #3 917 LH Forza Edition",["credits250","regular","super"]],
-  ["1973 Porsche 911 Carrera RS",["credits150","regular","super"]],
-  ["1994 Subaru Vivio RX-R Forza Edition",["credits250","regular","super"]],
-  ["1985 Toyota Sprinter Trueno GT Apex Forza Edition",["credits250","regular","super"]],
-  ["2019 Toyota Tacoma TRD Pro Forza Edition",["credits250","regular","super"]],
-  ["1965 Shelby Cobra 427 S/C",["credits150","regular","super"]],
-  ["2020 Wuling Sunshine S Forza Edition",["credits250","regular","super"]],
-  ["1965 Alfa Romeo Giulia TZ2",["super"]],
-  ["1968 Alfa Romeo 33 Stradale",["super"]],
-  ["1990 Alfa Romeo SE 048SP",["super"]],
-  ["2554 AMG Transport Dynamics M12S Warthog CST",["super"]],
-  ["2019 Apollo Intensa Emozione",["super"]],
-  ["2016 Aston Martin Vulcan",["super"]],
-  ["2017 Aston Martin Vulcan AMR Pro",["super"]],
-  ["2022 Aston Martin Valkyrie AMR Pro",["super"]],
-  ["1981 BMW M1",["credits250","super"]],
-  ["1969 Dodge Charger R/T",["credits150","super"]],
-  ["1999 Dodge Viper GTS ACR Forza Edition",["credits250","super"]],
-  ["1962 Ferrari 250 GTO",["super"]],
-  ["1967 Ferrari #24 Ferrari Spa 330 P4",["super"]],
-  ["1970 Ferrari 512 S",["super"]],
-  ["1989 Ferrari F40 Competizione",["super"]],
-  ["1996 Ferrari F50 GT",["super"]],
-  ["2005 Ferrari FXX",["super"]],
-  ["2010 Ferrari 599XX",["super"]],
-  ["2012 Ferrari 599XX Evolution",["super"]],
-  ["2014 Ferrari FXX K",["super"]],
-  ["2017 Ferrari 812 Superfast",["super"]],
-  ["2018 Ferrari FXX-K Evo",["super"]],
-  ["2018 Ferrari FXX-K Evo Welcome Pack",["super"]],
-  ["2019 Ferrari Monza SP2",["super"]],
-  ["1966 Ford #2 GT40 Mk II",["super"]],
-  ["1968 Ford Mustang GT 2+2 Fastback Forza Edition",["credits150","super"]],
-  ["1986 Ford F-150 XLT Lariat Forza Edition",["credits150","super"]],
-  ["1987 Ford Sierra Cosworth RS500",["super"]],
-  ["2005 Ford GT",["credits250","super"]],
-  ["2025 GR GT Prototype",["super"]],
-  ["2005 Honda NSX-R GT",["super"]],
-  ["1956 Jaguar D-Type",["super"]],
-  ["1964 Jaguar Lightweight E-Type",["super"]],
-  ["2008 Koenigsegg CCGT",["super"]],
-  ["1997 Lamborghini Diablo SV",["credits250","super"]],
-  ["2011 Lamborghini Sesto Elemento",["super"]],
-  ["2020 Lamborghini Essenza SCV12",["super"]],
-  ["2020 Lamborghini Huracan STO",["super"]],
-  ["1974 Lancia Stratos HF Stradale",["super"]],
-  ["2020 Lotus Evija Forza Edition",["credits150","super"]],
-  ["2008 Maserati MC12 Versione Corsa",["super"]],
-  ["1973 Mazda RX-3 Forza Edition",["super"]],
-  ["1974 Mazda #123 Mad Mike 808 Wagon 'FURSTY'",["super"]],
-  ["1985 Mazda RX-7 GSL-SE",["super"]],
-  ["1994 Mazda MX-5 Miata Forza Edition",["super"]],
-  ["2008 Mazda Furai",["super"]],
-  ["2020 Mercedes-AMG GT Black Series Welcome Pack",["super"]],
-  ["1955 Mercedes-Benz 300 SLR",["super"]],
-  ["1995 Mitsubishi Lancer Evolution III GSR",["super"]],
-  ["1989 Nissan Pao",["super"]],
-  ["1990 Nissan #12 Skyline GT-R (BNR32 Gr.A) JTC",["super"]],
-  ["1991 Nissan Figaro",["super"]],
-  ["1998 Nissan R390 (GT1)",["credits250","super"]],
-  ["2009 Pagani Zonda R",["super"]],
-  ["2021 Pagani Huayra R",["super"]],
-  ["1984 Peugeot 205 Turbo 16",["super"]],
-  ["1970 Porsche #3 917 LH",["super"]],
-  ["1982 Porsche 911 Turbo 3.3",["credits250","super"]],
-  ["1987 Porsche 959",["credits250","super"]],
-  ["2019 Porsche #70 Porsche Motorsport 935",["super"]],
-  ["2022 Porsche Mission R",["super"]],
-  ["1965 Shelby Cobra Daytona Coupe",["super"]],
-  ["1998 Subaru Impreza 22B-STi Version",["super"]],
-  ["2022 Subaru BRZ Forza Edition",["credits250","super"]],
-  ["1971 Nissan Skyline 2000GT-R",["super"]],
-  ["1993 Toyota #1 T100 Baja Truck",["super"]],
-  ["2013 Toyota 86 Stories",["super"]],
-  ["2024 Koenigsegg Gemera",["regular3"]],
-  ["2012 Lamborghini Aventador LP700-4",["regular3"]],
-  ["1962 Lincoln Continental",["credits250","regular3"]],
-  ["2021 McLaren Sabre",["regular3"]],
-  ["1965 Alfa Romeo Giulia Sprint GTA Stradale",["regular"]],
-  ["1986 Audi #2 Audi Sport quattro S1",["regular"]],
-  ["1985 Ford RS200 Evolution",["regular"]],
-  ["2001 Ford #4 Ford Focus RS",["regular"]],
-  ["2017 Ford #14 Rahal Letterman Lanigan Racing Fiesta",["regular"]],
-  ["2017 Ford M-Sport Fiesta RS",["regular"]],
-  ["2023 Lamborghini Huracan Sterrato",["regular"]],
-  ["1986 MG Metro 6R4",["regular"]],
-  ["1984 Opel Manta 400",["regular"]],
-  ["2007 Peugeot 207 Super 2000",["regular"]],
-  ["1985 Porsche #185 959 Prodrive Rally Raid",["regular"]],
-  ["2023 Porsche 911 Rallye",["regular"]],
-  ["2018 Subaru WRX STI ARX Supercar",["regular"]],
-  ["2017 Volkswagen #34 Andretti Rally Cross Beetle",["regular"]],
-  ["2014 Porsche 918 Spyder",["unlock","regular3"]],
-  ["2020 Chevrolet Corvette Stingray Coupe",["unlock"]],
-  ["1995 Ferrari F50",["unlock"]],
-  ["1994 Ford Supervan 3",["unlock"]],
-  ["2023 Honda Civic Type R",["unlock"]],
-  ["2024 Lamborghini Temerario",["regular3","super"]],
-  ["1987 Porsche #203 Porsche AG 961",["super"]],
-  ["1990 Jaguar XJ-S Forza Edition",["credits150","super"]],
-  ["2025 McLaren W1",["regular3","super"]],
-  ["1987 Porsche 911 Carrera Coupe 'Luftauto 002'",["regular"]],
-  ["1972 Datsun 240Z #5 Rallye",["super"]],
-  ["1984 Ferrari 288 GTO",["credits150"]],
-  ["2019 Ferrari F8 Tributo",["credits150"]],
-  ["1993 McLaren F1",["credits150"]],
-  ["2002 Ferrari Enzo Ferrari",["credits150"]],
-  ["1999 Dodge Viper GTS ACR",["credits150"]],
-  ["1998 Porsche 911 GT1 Strassenversion",["credits150"]],
-  ["1998 Mercedes-Benz AMG CLK GTR",["credits150"]],
-  ["2020 Ford Super Duty F-450 DRW PLATINUM Forza Edition",["credits150"]],
-  ["1968 Dodge Dart HEMI Super Stock",["credits150"]],
-  ["1985 Nissan Safari Turbo",["credits150"]],
-  ["1997 Mitsubishi Montero Evolution",["credits150"]],
-  ["1991 Jaguar Sport XJR-15",["credits150"]],
-  ["2010 Jaguar C-X75",["credits150"]],
-  ["1987 Ferrari F40",["credits150"]],
-  ["1997 Lotus Elise GT1",["credits150"]],
-  ["1997 McLaren F1 GT",["credits150"]],
-  ["2017 Ferrari J50 Preorder Car",["credits150"]],
-  ["1993 Jaguar XJ220",["credits150"]],
-  ["2022 Lamborghini Huracan Tecnica",["credits150"]],
-  ["1968 Ford Mustang GT 2+2 Fastback",["credits150"]],
-  ["1984 De Tomaso Pantera GT5",["credits150"]],
-  ["1983 Nissan 240RS",["regular"]]
-].map(([name, perks]) => ({name, perks}));
+  ["1969 Toyota 2000GT",["credits250","regular","regular3","super"],["High Roller","Spin To Win","Spinball Wizard","Winning Big"]],
+  ["2019 Aston Martin Valhalla Concept Car",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2023 Aston Martin Valkyrie",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2013 Ferrari LaFerrari",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2020 Ferrari SF90 Stradale",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2020 Gordon Murray Automotive T.50",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2012 Hennessey Venom GT",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2021 Hennessey Venom F5",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2011 Koenigsegg Agera",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2015 Koenigsegg One:1",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2016 Koenigsegg Regera",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2017 Koenigsegg Agera RS",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2020 Koenigsegg Jesko",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2013 Lamborghini Veneno",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2016 Lamborghini Centenario LP 770-4",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2018 Lamborghini Aventador SVJ",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2020 Lamborghini Sian Roadster",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2021 Lamborghini Countach LPI 800-4",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2021 Lamborghini Aventador LP 780-4 Ultimae",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2024 Lamborghini Revuelto",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2020 Lotus Evija",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["1991 Mazda #55 Mazda 787B",["credits250","regular3","super"],["High Roller","Spinball Wizard","Winning Big"]],
+  ["2013 McLaren P1",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2019 McLaren Speedtail",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["1983 Nissan #11 Tomica Skyline Turbo Super Silhouette",["credits250","regular3","super"],["High Roller","Spinball Wizard","Winning Big"]],
+  ["1998 Nissan #23 Pennzoil NISMO Skyline GT-R",["credits250","regular3","super"],["High Roller","Spinball Wizard","Winning Big"]],
+  ["2010 Pagani Zonda Cinque Roadster",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2016 Pagani Huayra BC Coupe",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2021 Rimac Nevera",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2019 Zenvo TSR-S",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["2025 Ferrari F80",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["1964 Aston Martin DB5",["regular","super"],["Spin To Win","Spinball Wizard"]],
+  ["2023 BMW M2 Forza Edition",["credits250","regular","super"],["High Roller","Spin To Win","Spinball Wizard"]],
+  ["1962 Ferrari 250 GT Berlinetta Lusso",["credits150","regular","super"],["Money Magnet","Spin To Win","Spinball Wizard"]],
+  ["1967 Ferrari 275 GTB4 Spider",["regular","super"],["Spin To Win","Spinball Wizard"]],
+  ["1969 Ferrari Dino 246 GT",["regular","super"],["Spin To Win","Spinball Wizard"]],
+  ["1961 Jaguar E-type",["regular","super"],["Spin To Win","Spinball Wizard"]],
+  ["1967 Lamborghini Miura P400",["credits150","regular","super"],["Money Magnet","Spin To Win","Spinball Wizard"]],
+  ["2010 Lexus LFA Forza Edition",["credits250","regular","super"],["High Roller","Spin To Win","Spinball Wizard"]],
+  ["2021 Mercedes-AMG One",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["1954 Mercedes-Benz 300 SL Coupe",["credits150","regular","super"],["Money Magnet","Spin To Win","Spinball Wizard"]],
+  ["1990 Mercedes-Benz 190 E 2.5-16 Evolution II Forza Edition",["credits250","regular","super"],["High Roller","Spin To Win","Spinball Wizard"]],
+  ["2005 Mitsubishi #1 Sierra Sierra Enterprises",["credits250","regular","super"],["High Roller","Spin To Win","Spinball Wizard"]],
+  ["1989 Nissan S-Cargo Forza Edition",["credits250","regular","super"],["High Roller","Spin To Win","Spinball Wizard"]],
+  ["2012 Nissan GT-R Black Edition (R35) Forza Edition",["credits250","regular","super"],["High Roller","Spin To Win","Spinball Wizard"]],
+  ["1970 Porsche #3 917 LH Forza Edition",["credits250","regular","super"],["High Roller","Spin To Win","Spinball Wizard"]],
+  ["1973 Porsche 911 Carrera RS",["credits150","regular","super"],["Money Magnet","Spin To Win","Spinball Wizard"]],
+  ["1994 Subaru Vivio RX-R Forza Edition",["credits250","regular","super"],["High Roller","Spin To Win","Spinball Wizard"]],
+  ["1985 Toyota Sprinter Trueno GT Apex Forza Edition",["credits250","regular","super"],["High Roller","Spin To Win","Spinball Wizard"]],
+  ["2019 Toyota Tacoma TRD Pro Forza Edition",["credits250","regular","super"],["High Roller","Spin To Win","Spinball Wizard"]],
+  ["1965 Shelby Cobra 427 S/C",["credits150","regular","super"],["Money Magnet","Spin To Win","Spinball Wizard"]],
+  ["2020 Wuling Sunshine S Forza Edition",["credits250","regular","super"],["High Roller","Spin To Win","Spinball Wizard"]],
+  ["1965 Alfa Romeo Giulia TZ2",["super"],["Spinball Wizard"]],
+  ["1968 Alfa Romeo 33 Stradale",["super"],["Spinball Wizard"]],
+  ["1990 Alfa Romeo SE 048SP",["super"],["Spinball Wizard"]],
+  ["2554 AMG Transport Dynamics M12S Warthog CST",["super"],["Spinball Wizard"]],
+  ["2019 Apollo Intensa Emozione",["super"],["Spinball Wizard"]],
+  ["2016 Aston Martin Vulcan",["super"],["Spinball Wizard"]],
+  ["2017 Aston Martin Vulcan AMR Pro",["super"],["Spinball Wizard"]],
+  ["2022 Aston Martin Valkyrie AMR Pro",["super"],["Spinball Wizard"]],
+  ["1981 BMW M1",["credits250","super"],["High Roller","Spinball Wizard"]],
+  ["1969 Dodge Charger R/T",["credits150","super"],["Money Magnet","Spinball Wizard"]],
+  ["1999 Dodge Viper GTS ACR Forza Edition",["credits250","super"],["High Roller","Spinball Wizard"]],
+  ["1962 Ferrari 250 GTO",["super"],["Spinball Wizard"]],
+  ["1967 Ferrari #24 Ferrari Spa 330 P4",["super"],["Spinball Wizard"]],
+  ["1970 Ferrari 512 S",["super"],["Spinball Wizard"]],
+  ["1989 Ferrari F40 Competizione",["super"],["Spinball Wizard"]],
+  ["1996 Ferrari F50 GT",["super"],["Spinball Wizard"]],
+  ["2005 Ferrari FXX",["super"],["Spinball Wizard"]],
+  ["2010 Ferrari 599XX",["super"],["Spinball Wizard"]],
+  ["2012 Ferrari 599XX Evolution",["super"],["Spinball Wizard"]],
+  ["2014 Ferrari FXX K",["super"],["Spinball Wizard"]],
+  ["2017 Ferrari 812 Superfast",["super"],["Spinball Wizard"]],
+  ["2018 Ferrari FXX-K Evo",["super"],["Spinball Wizard"]],
+  ["2018 Ferrari FXX-K Evo Welcome Pack",["super"],["Spinball Wizard"]],
+  ["2019 Ferrari Monza SP2",["super"],["Spinball Wizard"]],
+  ["1966 Ford #2 GT40 Mk II",["super"],["Spinball Wizard"]],
+  ["1968 Ford Mustang GT 2+2 Fastback Forza Edition",["credits150","super"],["Money Magnet","Spinball Wizard"]],
+  ["1986 Ford F-150 XLT Lariat Forza Edition",["credits150","super"],["Money Magnet","Spinball Wizard"]],
+  ["1987 Ford Sierra Cosworth RS500",["super"],["Spinball Wizard"]],
+  ["2005 Ford GT",["credits250","super"],["High Roller","Spinball Wizard"]],
+  ["2025 GR GT Prototype",["super"],["Spinball Wizard"]],
+  ["2005 Honda NSX-R GT",["super"],["Spinball Wizard"]],
+  ["1956 Jaguar D-Type",["super"],["Spinball Wizard"]],
+  ["1964 Jaguar Lightweight E-Type",["super"],["Spinball Wizard"]],
+  ["2008 Koenigsegg CCGT",["super"],["Spinball Wizard"]],
+  ["1997 Lamborghini Diablo SV",["credits250","super"],["High Roller","Spinball Wizard"]],
+  ["2011 Lamborghini Sesto Elemento",["super"],["Spinball Wizard"]],
+  ["2020 Lamborghini Essenza SCV12",["super"],["Spinball Wizard"]],
+  ["2020 Lamborghini Huracan STO",["super"],["Spinball Wizard"]],
+  ["1974 Lancia Stratos HF Stradale",["super"],["Spinball Wizard"]],
+  ["2020 Lotus Evija Forza Edition",["credits150","super"],["Money Magnet","Spinball Wizard"]],
+  ["2008 Maserati MC12 Versione Corsa",["super"],["Spinball Wizard"]],
+  ["1973 Mazda RX-3 Forza Edition",["super"],["Spinball Wizard"]],
+  ["1974 Mazda #123 Mad Mike 808 Wagon 'FURSTY'",["super"],["Spinball Wizard"]],
+  ["1985 Mazda RX-7 GSL-SE",["super"],["Spinball Wizard"]],
+  ["1994 Mazda MX-5 Miata Forza Edition",["super"],["Spinball Wizard"]],
+  ["2008 Mazda Furai",["super"],["Spinball Wizard"]],
+  ["2020 Mercedes-AMG GT Black Series Welcome Pack",["super"],["Spinball Wizard"]],
+  ["1955 Mercedes-Benz 300 SLR",["super"],["Spinball Wizard"]],
+  ["1995 Mitsubishi Lancer Evolution III GSR",["super"],["Spinball Wizard"]],
+  ["1989 Nissan Pao",["super"],["Spinball Wizard"]],
+  ["1990 Nissan #12 Skyline GT-R (BNR32 Gr.A) JTC",["super"],["Spinball Wizard"]],
+  ["1991 Nissan Figaro",["super"],["Spinball Wizard"]],
+  ["1998 Nissan R390 (GT1)",["credits250","super"],["High Roller","Spinball Wizard"]],
+  ["2009 Pagani Zonda R",["super"],["Spinball Wizard"]],
+  ["2021 Pagani Huayra R",["super"],["Spinball Wizard"]],
+  ["1984 Peugeot 205 Turbo 16",["super"],["Spinball Wizard"]],
+  ["1970 Porsche #3 917 LH",["super"],["Spinball Wizard"]],
+  ["1982 Porsche 911 Turbo 3.3",["credits250","super"],["High Roller","Spinball Wizard"]],
+  ["1987 Porsche 959",["credits250","super"],["High Roller","Spinball Wizard"]],
+  ["2019 Porsche #70 Porsche Motorsport 935",["super"],["Spinball Wizard"]],
+  ["2022 Porsche Mission R",["super"],["Spinball Wizard"]],
+  ["1965 Shelby Cobra Daytona Coupe",["super"],["Spinball Wizard"]],
+  ["1998 Subaru Impreza 22B-STi Version",["super"],["Spinball Wizard"]],
+  ["2022 Subaru BRZ Forza Edition",["credits250","super"],["High Roller","Spinball Wizard"]],
+  ["1971 Nissan Skyline 2000GT-R",["super"],["Spinball Wizard"]],
+  ["1993 Toyota #1 T100 Baja Truck",["super"],["Spinball Wizard"]],
+  ["2013 Toyota 86 Stories",["super"],["Spinball Wizard"]],
+  ["2024 Koenigsegg Gemera",["regular3"],["Triple Hit"]],
+  ["2012 Lamborghini Aventador LP700-4",["regular3"],["Triple Hit"]],
+  ["1962 Lincoln Continental",["credits250","regular3"],["High Roller","Winning Big"]],
+  ["2021 McLaren Sabre",["regular3"],["Triple Hit"]],
+  ["1965 Alfa Romeo Giulia Sprint GTA Stradale",["regular"],["Spin To Win"]],
+  ["1986 Audi #2 Audi Sport quattro S1",["regular"],["Spin To Win"]],
+  ["1985 Ford RS200 Evolution",["regular"],["Spin To Win"]],
+  ["2001 Ford #4 Ford Focus RS",["regular"],["Spin To Win"]],
+  ["2017 Ford #14 Rahal Letterman Lanigan Racing Fiesta",["regular"],["Spin To Win"]],
+  ["2017 Ford M-Sport Fiesta RS",["regular"],["Spin To Win"]],
+  ["2023 Lamborghini Huracan Sterrato",["regular"],["Spin To Win"]],
+  ["1986 MG Metro 6R4",["regular"],["Spin To Win"]],
+  ["1984 Opel Manta 400",["regular"],["Spin To Win"]],
+  ["2007 Peugeot 207 Super 2000",["regular"],["Spin To Win"]],
+  ["1985 Porsche #185 959 Prodrive Rally Raid",["regular"],["Spin To Win"]],
+  ["2023 Porsche 911 Rallye",["regular"],["Spin To Win"]],
+  ["2018 Subaru WRX STI ARX Supercar",["regular"],["Spin To Win"]],
+  ["2017 Volkswagen #34 Andretti Rally Cross Beetle",["regular"],["Spin To Win"]],
+  ["2014 Porsche 918 Spyder",["unlock","regular3"],["2003 Porsche Carrera GT","Triple Hit"]],
+  ["2020 Chevrolet Corvette Stingray Coupe",["unlock"],["1967 Chevrolet Corvette Stingray 427"]],
+  ["1995 Ferrari F50",["unlock"],["1996 Ferrari F50 GT"]],
+  ["1994 Ford Supervan 3",["unlock"],["2022 Ford Supervan 4"]],
+  ["2023 Honda Civic Type R",["unlock"],["1974 Honda Civic RS"]],
+  ["2024 Lamborghini Temerario",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["1987 Porsche #203 Porsche AG 961",["super"],["Spinball Wizard"]],
+  ["1990 Jaguar XJ-S Forza Edition",["credits150","super"],["Money Magnet","Spinball Wizard"]],
+  ["2025 McLaren W1",["regular3","super"],["Spinball Wizard","Triple Hit"]],
+  ["1987 Porsche 911 Carrera Coupe 'Luftauto 002'",["regular"],["Spin To Win"]],
+  ["1972 Datsun 240Z #5 Rallye",["super"],["Spinball Wizard"]],
+  ["1984 Ferrari 288 GTO",["credits150"],["Money Magnet"]],
+  ["2019 Ferrari F8 Tributo",["credits150"],["Money Magnet"]],
+  ["1993 McLaren F1",["credits150"],["Money Magnet"]],
+  ["2002 Ferrari Enzo Ferrari",["credits150"],["Money Magnet"]],
+  ["1999 Dodge Viper GTS ACR",["credits150"],["Money Magnet"]],
+  ["1998 Porsche 911 GT1 Strassenversion",["credits150"],["Money Magnet"]],
+  ["1998 Mercedes-Benz AMG CLK GTR",["credits150"],["Money Magnet"]],
+  ["2020 Ford Super Duty F-450 DRW PLATINUM Forza Edition",["credits150"],["Money Magnet"]],
+  ["1968 Dodge Dart HEMI Super Stock",["credits150"],["Money Magnet"]],
+  ["1985 Nissan Safari Turbo",["credits150"],["Money Magnet"]],
+  ["1997 Mitsubishi Montero Evolution",["credits150"],["Money Magnet"]],
+  ["1991 Jaguar Sport XJR-15",["credits150"],["Money Magnet"]],
+  ["2010 Jaguar C-X75",["credits150"],["Money Magnet"]],
+  ["1987 Ferrari F40",["credits150"],["Money Magnet"]],
+  ["1997 Lotus Elise GT1",["credits150"],["Money Magnet"]],
+  ["1997 McLaren F1 GT",["credits150"],["Money Magnet"]],
+  ["2017 Ferrari J50 Preorder Car",["credits150"],["Money Magnet"]],
+  ["1993 Jaguar XJ220",["credits150"],["Money Magnet"]],
+  ["2022 Lamborghini Huracan Tecnica",["credits150"],["Money Magnet"]],
+  ["1968 Ford Mustang GT 2+2 Fastback",["credits150"],["Money Magnet"]],
+  ["1984 De Tomaso Pantera GT5",["credits150"],["Money Magnet"]],
+  ["1983 Nissan 240RS",["regular"],["Spin To Win"]]
+].map(([name, perks, perkNames]) => ({name, perks, perkNames}));
 // Verified Nova mastery data lives in data/wheelspin; scripts/build-wheelspin-data.cjs checks this list.
 // Preserve checklist identities through explicit aliases when refreshing the source.
 const WHEELSPIN_NAME_ALIASES = new Map([
@@ -2779,12 +2777,15 @@ function classFromPi(pi){
 }
 
 // Ignore malformed stored entries so one invalid car cannot break garage rendering.
-function isValidStoredCar(car){
+function hasStoredCarFields(car){
   return car
     && typeof car === "object"
     && typeof car.name === "string"
     && CLASS_ORDER.includes(car.cls)
     && RACE_ORDER.includes(car.race);
+}
+function isValidStoredCar(car){
+  return hasStoredCarFields(car) && car.name.trim().length > 0;
 }
 
 // Migrate an unambiguous trailing " (YYYY)" to "YYYY Model".
@@ -2816,7 +2817,7 @@ let garageBaseline = new Map();
 let garageBaselineBytes = 0;
 let garageBaselineModelIndex = null;
 let garageBaselineEpoch = null;
-let ownedWheelspinBaselineEpoch = "legacy";
+let ownedWheelspinBaselineEpoch = null;
 const pendingSpinChecks = new Map();
 const unsavedGarageIds = new Set();
 const garageDraftConflicts = new Map();
@@ -2887,9 +2888,9 @@ function trackerFocusTarget(focus){
   return document.querySelector('.tab[aria-selected="true"]');
 }
 
-function renderSharedGarageChanges(render = renderAll){
+function renderSharedGarageChanges(){
   const focus = captureTrackerFocus();
-  render();
+  renderAll();
   if(!focus.element?.isConnected && !openOverlayElement()){
     trackerFocusTarget(focus)?.focus({preventScroll:true});
   }
@@ -2956,7 +2957,8 @@ function storedCarCopy(car){
     note:typeof car.note === "string" ? car.note : "", disliked:Boolean(car.disliked)};
 }
 function normalizeStoredGarage(value){
-  const valid = value.filter(isValidStoredCar);
+  // Assign legacy IDs before skipping blank names so later cars keep their saved edits.
+  const valid = value.filter(hasStoredCarFields);
   const reserved = new Set(valid.filter(car=>Number.isSafeInteger(car.id) || (typeof car.id === "string" && car.id)).map(car=>String(car.id)));
   const used = new Set();
   return valid.map((car, index)=>{
@@ -2967,7 +2969,7 @@ function normalizeStoredGarage(value){
     }
     used.add(String(id));
     return {...storedCarCopy(car), id};
-  });
+  }).filter(isValidStoredCar);
 }
 function collectionConfig(kind){
   return kind === "garage"
@@ -2993,13 +2995,11 @@ function readCollection(kind, forceScan=false){
         if(!head || head.version !== 2 || typeof head.epoch !== "string" || !head.epoch || !Array.isArray(head.base)) throw new Error("invalid collection header");
         epoch = head.epoch;
         base = head.base;
-        storageRecoveryCollections.delete(kind);
       }else if(rawLegacy){
         try{
           const parsed = JSON.parse(rawLegacy);
           if(!Array.isArray(parsed)) throw new Error("invalid legacy collection");
           base = parsed;
-          storageRecoveryCollections.delete(kind);
         }catch(error){
           baseReadable = false;
           storageRecoveryCollections.add(kind);
@@ -3007,8 +3007,15 @@ function readCollection(kind, forceScan=false){
           setShareStatus("Saved " + kind + " data couldn't be read. The original was kept for recovery.", "error", {persistent:true});
         }
       }
+      const normalized = kind === "garage" ? normalizeStoredGarage(base) : normalizeOwnedWheelspin(base);
+      if(kind === "garage" && normalized.length !== base.length){
+        baseReadable = false;
+        storageRecoveryCollections.add(kind);
+        setShareStatus("Some saved cars couldn't be read. Their original data was kept for recovery.", "error", {persistent:true});
+      }
+      if(baseReadable) storageRecoveryCollections.delete(kind);
       state = {kind, config, epoch, rawHead, rawLegacy, baseReadable,
-        base:kind === "garage" ? normalizeStoredGarage(base) : normalizeOwnedWheelspin(base), records:new Map(), invalidRecords:new Set()};
+        base:normalized, records:new Map(), invalidRecords:new Set()};
     }
     const prefix = config.prefix + state.epoch + ":";
     for(let index=0; index<localStorage.length; index++){
@@ -3299,6 +3306,8 @@ function saveOwnedWheelspinCars({names=[], checked, replace=false, value=ownedWh
   }
   const state = readCollection("spins") || (replace ? {config:collectionConfig("spins")} : null);
   if(!state) return false;
+  // The first readable checklist is the baseline, even if the page opened with storage blocked.
+  if(!replace && ownedWheelspinBaselineEpoch === null) applySavedSpinChecks(state);
   const wanted = replace ? new Set(normalizeOwnedWheelspin([...value])) : ownedWheelspinCars;
   if(approximateBackupBytes(garageChanges(unsavedGarageIds), wanted) > MAX_SETUP_BYTES){
     setShareStatus("This collection is too large for a 5 MB backup.", "error", {persistent:true});
@@ -3411,7 +3420,7 @@ function refreshSharedCollections(keys, options={}){
     if(state){
       const prefix = state.config.prefix + state.epoch + ":";
       keys.forEach(key=>{ if(key?.startsWith(prefix)) readCollectionRecord(state, key.slice(prefix.length), localStorage.getItem(key)); });
-      if(state.epoch !== ownedWheelspinBaselineEpoch && pendingSpinChecks.size){
+      if(ownedWheelspinBaselineEpoch !== null && state.epoch !== ownedWheelspinBaselineEpoch && pendingSpinChecks.size){
         setShareStatus("Another tab replaced the Spins checklist. Export your unsaved work before reloading.", "error", {persistent:true});
       }else{
         applySavedSpinChecks(state);
@@ -3500,9 +3509,10 @@ function setAllSpinBrandsCollapsed(collapsed){
 
 function toggleOwnedWheelspinCar(car){
   car = canonicalWheelspinName(car);
+  const previousEpoch = ownedWheelspinBaselineEpoch;
   saveOwnedWheelspinCars({names:[car], checked:!ownedWheelspinCars.has(car)});
-  // A check changes which rows belong in Collected or Remaining.
-  if(wheelspinCollectionFilter !== "all"){
+  // A first successful read can restore other rows, even with no filter applied.
+  if(previousEpoch !== ownedWheelspinBaselineEpoch || wheelspinCollectionFilter !== "all"){
     renderSuperWheelspinCars();
     return;
   }
@@ -3549,13 +3559,17 @@ function refreshSpinCounts(filteredCount = document.querySelectorAll("#spinGroup
 function getFilteredWheelspinGroups(){
   const search = document.getElementById("spinSearch");
   const query = (search?.value || "").trim().toLowerCase();
+  // Exact badge searches must not select models such as Cross Beetle or Carrera.
+  const badge = query === "cr" || query === "car" ? query.toUpperCase() : "";
   const brandGroups = getSuperWheelspinBrandGroups();
   const filteredGroups = brandGroups
     .map(group => {
       const groupMatches = group.title.toLowerCase().includes(query);
       const cars = group.cars.filter(car => {
         const carName = spinCarName(car);
-        const matchesSearch = !query || groupMatches || spinCarSearchText(car).includes(query);
+        const matchesSearch = badge
+          ? spinCarPerks(car).some(perk => SPIN_PERK_META[perk]?.short === badge)
+          : !query || groupMatches || spinCarSearchText(car).includes(query);
         const isCollected = ownedWheelspinCars.has(carName);
         const matchesCollection =
           wheelspinCollectionFilter === "all" ||
@@ -3655,6 +3669,20 @@ let pendingWheelspinImport = null;
 let failedWheelspinImportWarning = null;
 let setupImportSequence = 0;
 
+function confirmGarageImport(incomingCount){
+  const recovery = storageRecoveryCollections.has("garage");
+  if(!cars.length && !garageBaseline.size && !recovery && !unsavedGarageIds.size && !pendingUndo
+    && !document.getElementById("newName").value && !document.getElementById("newNote").value) return true;
+  const count = n => n + (n === 1 ? " car" : " cars");
+  // When a peer replaced the garage, local drafts can still show the old collection.
+  const replaced = garageStorageState && garageStorageState.epoch !== garageBaselineEpoch;
+  const savedCount = replaced ? projectCollection(garageStorageState).length : garageBaseline.size;
+  const current = recovery ? "Some saved garage data could not be read."
+    : replaced ? `Another tab replaced your garage. It now has ${count(savedCount)}.`
+    : `Your saved garage has ${count(savedCount)}.`;
+  return confirm(`${current} This backup contains ${count(incomingCount)}.\n\nReplace your garage and discard any unsaved edits? This can't be undone.`);
+}
+
 async function importSetupFile(){
   const input = document.getElementById("setupFileInput");
   const file = input.files && input.files[0];
@@ -3671,7 +3699,8 @@ async function importSetupFile(){
     if(sequence !== setupImportSequence) return;
     if(new Blob([contents]).size > MAX_SETUP_BYTES) throw new Error("invalid setup file");
     const payload = JSON.parse(contents);
-    if(payload.format && payload.format !== "fh6-setup") throw new Error("invalid setup file");
+    // Legacy version 1 backups may omit the format tag altogether.
+    if(Object.hasOwn(payload, "format") && payload.format !== "fh6-setup") throw new Error("invalid setup file");
     const hasOwnedWheelspin = Object.prototype.hasOwnProperty.call(payload, "ownedWheelspin");
     if(hasOwnedWheelspin && (!Array.isArray(payload.ownedWheelspin)
       || !payload.ownedWheelspin.every(name=>typeof name === "string"))) throw new Error("invalid setup file");
@@ -3679,6 +3708,11 @@ async function importSetupFile(){
     const importedOwnedWheelspin = normalizeOwnedWheelspin(payload.ownedWheelspin);
     await runGarageMutation(()=>{
       if(sequence !== setupImportSequence) return;
+      // Check the current garage after any queued edits or changes from another tab.
+      if(!confirmGarageImport(importedCars.length)){
+        setShareStatus("Import cancelled.");
+        return;
+      }
       if(!save({replace:true, cars:importedCars})) return;
 
       hideUndoToast();
@@ -3693,8 +3727,8 @@ async function importSetupFile(){
       pendingWheelspinImport = importedOwnedWheelspin;
       const count = importedOwnedWheelspin.length;
       document.getElementById("wheelspinImportSub").textContent =
-        count ? `This backup includes ${count} checked car${count === 1 ? "" : "s"}. Replace your Spins checklist too?`
-              : "This backup has no checked cars. Replace your Spins checklist with this empty one?";
+        count ? `This backup includes ${count} checked car${count === 1 ? "" : "s"}.`
+              : "This backup has no checked cars. Replacing your checklist will clear all checks.";
       showOverlay("wheelspinImportOverlay", "wheelspinImportYes");
     });
   }catch(error){
@@ -3981,6 +4015,11 @@ async function fetchFh6CarRevisionId(){
   }
 }
 
+function normalizeFh6ModelYear(name){
+  // A matching wiki year may precede an edition suffix. Keep other years intact.
+  return name.replace(/^(\d{4}) (.+) \(\1\)(?= |$)/, "$1 $2");
+}
+
 async function fetchFh6CarData(){
   // The content response supplies its own revision.
   const data = await fetchFh6Json(FH6_CAR_API_URL, FH6_CAR_FETCH_TIMEOUT_MS);
@@ -3995,14 +4034,13 @@ async function fetchFh6CarData(){
   const cars = rowStarts
     .map((match, index) => splitWikiTemplateArgs(mainCarsSection, match.index, rowStarts[index + 1]?.index ?? mainCarsSection.length))
     .map(parts => {
-      let rawName = (parts[1] || "").replace(/[\s_]+/g, " ").trim();
+      let model = (parts[1] || "").replace(/[\s_]+/g, " ").trim();
       const displayName = (parts[2] || "").replace(/[\s_]+/g, " ").trim();
       const raceNumber = displayName.match(/#(\d+)/)?.[1];
       if(raceNumber){
         const numberBoundary = new RegExp(`(^|\\s)${raceNumber}(\\s|$)`);
-        rawName = rawName.replace(numberBoundary, (_match, before, after) => `${before}#${raceNumber}${after}`);
+        model = model.replace(numberBoundary, (_match, before, after) => `${before}#${raceNumber}${after}`);
       }
-      let model = rawName.replace(/\s\(\d{4}\)$/, "").trim();
       const year = (parts[3] || "").trim();
       const acquisition = (parts[6] || "").trim().toLowerCase();
       const pi = (parts[13] || "").trim();
@@ -4013,7 +4051,7 @@ async function fetchFh6CarData(){
         throw new Error("Fandom API returned an invalid car row");
       }
       if(acquisition === "wp" && !/\bWelcome Pack\b/i.test(model)) model += " Welcome Pack";
-      const name = year + " " + model;
+      const name = normalizeFh6ModelYear(year + " " + model);
       if(name.length > 500) throw new Error("Fandom API returned an oversized car name");
       return {name, rating:pi ? classFromPi(pi) : ""};
     });
@@ -4075,7 +4113,7 @@ function completeMissingYearsFromFandomData(){
         nameInput.value = editingNameCompletion.completed;
       }
     }
-    renderSharedGarageChanges(renderList);
+    renderSharedGarageChanges();
   });
 }
 
@@ -4096,6 +4134,8 @@ function loadCachedFh6CarData(){
       && (car.rating === "" || CLASS_ORDER.includes(car.rating))
     );
     if(!cachedCars.length) return null;
+    // Correct older suggestions in memory, even offline, before checking uniqueness.
+    for(const car of cachedCars) car.name = normalizeFh6ModelYear(car.name);
     const age = Date.now() - parsed.fetchedAt;
     const complete = cachedCars.length === parsed.cars.length
       && new Set(cachedCars.map(car=>car.name)).size === cachedCars.length;
@@ -4771,6 +4811,13 @@ function renderGrid(){
     tbody.appendChild(tr);
   });
   table.appendChild(tbody);
+  const overlay = document.getElementById("overlay");
+  if(overlay.classList.contains("show")){
+    const list = document.getElementById("modalList");
+    const scrollTop = list.scrollTop;
+    renderCoverageDetails(carsByRaceClass.get(overlay.dataset.coverageKey) || []);
+    list.scrollTop = scrollTop;
+  }
 }
 
 function renderDirtRoutes(){
@@ -4825,13 +4872,16 @@ function spinCarPerks(car){
 // Cache search text per car; the static Spins dataset does not change at runtime.
 const spinSearchTextCache = new WeakMap();
 function buildSpinCarSearchText(car){
-  return [
-    spinCarName(car),
-    ...spinCarPerks(car).map(perk => {
-      const meta = SPIN_PERK_META[perk];
-      return meta ? [meta.label, meta.short, meta.search || ""].join(" ") : perk;
-    })
-  ].join(" ").toLowerCase();
+  const name = spinCarName(car);
+  const labels = spinCarPerks(car).map(perk => {
+    const meta = SPIN_PERK_META[perk];
+    return meta ? [meta.label, meta.short, meta.search || ""].join(" ") : perk;
+  });
+  const terms = [[name, ...labels].join(" "), ...(car.perkNames || [])];
+  for(const [alias, canonical] of WHEELSPIN_NAME_ALIASES){
+    if(canonical === name) terms.push(alias);
+  }
+  return terms.join("\n").toLowerCase();
 }
 function spinCarSearchText(car){
   // Legacy string entries cannot be WeakMap keys.
@@ -5163,21 +5213,29 @@ function hideOverlay(overlayId){
   lastModalFocusTarget = null;
 }
 
-function openModal(race, cls, matches){
-  document.getElementById("modalTitle").textContent = race + " · " + cls;
-  document.getElementById("modalSub").textContent = matches.length + (matches.length===1 ? " car" : " cars");
-  const ul = document.getElementById("modalList");
-  ul.innerHTML = "";
+function renderCoverageDetails(matches){
+  const sub = document.getElementById("modalSub");
+  const count = matches.length + (matches.length === 1 ? " car" : " cars");
+  if(sub.textContent !== count) sub.textContent = count;
+  const items = document.createDocumentFragment();
   if(matches.length===0){
     const li = document.createElement("li"); li.textContent = "No car logged yet for this combination.";
-    ul.appendChild(li);
+    items.appendChild(li);
   } else {
     matches.forEach(m=>{
       const li = document.createElement("li"); li.textContent = m.name + (m.note ? " — "+m.note : "");
-      ul.appendChild(li);
+      items.appendChild(li);
     });
   }
+  document.getElementById("modalList").replaceChildren(items);
+}
+
+function openModal(race, cls, matches){
+  document.getElementById("overlay").dataset.coverageKey = race + "|" + cls;
+  document.getElementById("modalTitle").textContent = race + " · " + cls;
+  renderCoverageDetails(matches);
   showOverlay("overlay", "modalList");
+  document.getElementById("modalList").scrollTop = 0;
 }
 
 // Show the gauge on the two tabs that report garage coverage.
@@ -5870,7 +5928,7 @@ document.getElementById("setupFileInput").addEventListener("change", event=>{
 });
 
 document.getElementById("resetBtn").onclick = ()=>{
-  if(!confirm("Clear all cars? This can't be undone.")) return;
+  if(!confirm("Clear your garage? Spins & Unlocks progress will be kept. This can't be undone.")) return;
   return runGarageMutation(()=>{
   if(!save({replace:true, cars:[]})) return;
   hideUndoToast();
