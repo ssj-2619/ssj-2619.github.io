@@ -446,7 +446,7 @@
     position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden;
     clip-path:inset(50%); white-space:nowrap; border:0;
   }
-  .note-field input{width:100%;}
+  .note-field textarea{display:block; width:100%; resize:vertical;}
   #newName[aria-invalid="true"]{border-color:#FFA9C4;}
   #newName[aria-invalid="true"]::placeholder{color:#FFA9C4;}
   .name-field input{width:100%;}
@@ -485,7 +485,7 @@
   /* Grid items stretch to fill their track by default, so no flex/basis is
      needed -- just let them shrink (min-width:0) rather than forcing a
      120px floor that would blow out the fixed class/race columns. */
-  .addrow input, .addrow .custom-select{min-width:0;}
+  .addrow :is(input,textarea), .addrow .custom-select{min-width:0;}
   /* Trim the trigger's inner padding and the value-to-caret gap so the class
      and race dropdowns sit comfortably in their 64/144px tracks rather than
      filling them edge to edge (see the --garage-cols comment). */
@@ -500,14 +500,15 @@
   /* Fill the action track; Save absorbs slack beside the natural-width Cancel button. */
   .addrow-actions{display:flex; gap:8px; justify-self:stretch;}
   .addrow-actions .addbtn{flex:1;}
-  .addrow input{
+  .addrow :is(input,textarea){
     height:36px; box-sizing:border-box;
     background:var(--panel2); color:var(--hi); border:0.5px solid var(--line); border-radius:8px;
     padding:8px 10px; font-family:'Inter',sans-serif; font-size:13px;
   }
-  .addrow .name-field input,.addrow .note-field input{padding-right:36px;}
-  .addrow input::placeholder{color:#85878F; opacity:1;}
-  .addrow input:focus{outline:1.5px solid var(--cyan);}
+  .addrow textarea{field-sizing:content; height:auto; min-height:36px; max-height:112px; line-height:18px;}
+  .addrow .name-field input,.addrow .note-field textarea{padding-right:36px;}
+  .addrow :is(input,textarea)::placeholder{color:#85878F; opacity:1;}
+  .addrow :is(input,textarea):focus{outline:1.5px solid var(--cyan);}
   .addbtn{
     background:var(--cyan); color:#04201E; border:none; border-radius:8px; padding:8px 18px;
     font-family:'Rajdhani',sans-serif; font-weight:700; font-size:14px; cursor:pointer; letter-spacing:.02em;
@@ -1233,7 +1234,7 @@
         </button>
         <h1>motor<span class="wordmark-light">pool</span></h1>
         <!-- Use +0.1 for a new capability, +0.01 for a small feature and _N for fixes. -->
-        <span class="build-tag">v1.17_1</span>
+        <span class="build-tag">v1.17_2</span>
       </div>
       <div class="sub">A CAR TRACKER FOR FORZA HORIZON 6</div>
     </div>
@@ -1423,7 +1424,7 @@
       <select id="newRace" aria-label="Race type"></select>
       <div class="note-field">
         <label class="sr-only" id="newNoteLabel" for="newNote">Note (optional)</label>
-        <input id="newNote" type="text" placeholder="Note (optional)" aria-labelledby="newNoteLabel">
+        <textarea id="newNote" rows="1" placeholder="Note (optional)" aria-labelledby="newNoteLabel"></textarea>
         <button class="clear-field" id="clearNote" type="button" aria-label="Clear note" hidden></button>
       </div>
       <div class="addrow-actions">
@@ -1714,8 +1715,8 @@ const DIRT_ROUTES = [
   {name:"Ine Scramble", dirt:60},
   {name:"Ito Trail", dirt:70},
   {name:"Kawazu Nanadaru Scramble", dirt:60},
-  {name:"Kinkaku-Ji Trail", dirt:80},
-  {name:"Legend Island Scramble", dirt:70},
+  {name:"Kinkaku-ji Trail", dirt:80},
+  {name:"Legend Island Trail", dirt:70},
   {name:"Nukabira Trail", dirt:80},
   {name:"Oyashirazu Trail", dirt:80},
   {name:"Sekibe Scramble", dirt:100},
@@ -2795,12 +2796,16 @@ function migrateOldYearFormat(name){
   const trimmed = name.trim();
   const parenCount = (trimmed.match(/\(/g) || []).length;
   if(parenCount > 1) return name;
+  // Older suggestions could include the same year before an edition suffix.
+  if(/ \(\d{4}\) (?:Forza Edition|Welcome Pack)$/.test(trimmed)) return normalizeFh6ModelYear(name);
   const match = trimmed.match(/^(.+?)\s\((\d{4})\)$/);
   if(!match) return name;
   const [, model, year] = match;
   const yearNum = Number(year);
   if(yearNum < 1900 || yearNum > 2035) return name;
   if(!model.trim()) return name;
+  const leadingYear = model.match(/^(\d{4})\s/);
+  if(leadingYear) return leadingYear[1] === year ? model.trim() : name;
   return `${year} ${model.trim()}`;
 }
 
@@ -2812,6 +2817,7 @@ const GARAGE_FIELDS = ["name", "cls", "race", "note", "disliked"];
 const GARAGE_DRAFT_CONFLICT_WARNING = "An unsaved car also changed in another tab. Your draft is still here. Edit that car and Save to resolve it, or cancel the edit to keep the saved version.";
 const garageByteEncoder = new TextEncoder();
 let garageStorageState = null;
+let garageReadFailure = null;
 let spinsStorageState = null;
 let garageBaseline = new Map();
 let garageBaselineBytes = 0;
@@ -2978,6 +2984,7 @@ function collectionConfig(kind){
 }
 function readCollection(kind, forceScan=false){
   const config = collectionConfig(kind);
+  if(kind === "garage") garageReadFailure = null;
   try{
     const rawHead = localStorage.getItem(config.head);
     const rawLegacy = rawHead === null ? localStorage.getItem(config.legacy) : null;
@@ -2991,8 +2998,12 @@ function readCollection(kind, forceScan=false){
     }else{
       let epoch = "legacy", base = [], baseReadable = true;
       if(rawHead !== null){
-        const head = JSON.parse(rawHead);
-        if(!head || head.version !== 2 || typeof head.epoch !== "string" || !head.epoch || !Array.isArray(head.base)) throw new Error("invalid collection header");
+        let head;
+        try{ head = JSON.parse(rawHead); }catch{ /* handled with other malformed headers below */ }
+        if(!head || head.version !== 2 || typeof head.epoch !== "string" || !head.epoch || !Array.isArray(head.base)){
+          if(kind === "garage") garageReadFailure = {damagedHeader:rawHead};
+          throw new Error("invalid collection header");
+        }
         epoch = head.epoch;
         base = head.base;
       }else if(rawLegacy){
@@ -3026,6 +3037,7 @@ function readCollection(kind, forceScan=false){
     else spinsStorageState = state;
     return state;
   }catch(error){
+    if(kind === "garage" && !garageReadFailure) garageReadFailure = {blocked:true};
     storageRecoveryCollections.add(kind);
     console.error("Storage read failed", error);
     setShareStatus("Browser storage couldn't be read. Your current work is still available here.", "error", {persistent:true});
@@ -3125,7 +3137,8 @@ function mergeGarageDraft(id, draft, before, latest, previousConflicts){
   return {...latest, ...Object.fromEntries(fields.map(field=>[field, draft[field]]))};
 }
 function approximateBackupBytes(changes=[], owned=ownedWheelspinCars){
-  getFh6NameInferenceIndex();
+  // Serialize the actual checklist and refresh the year index before counting cached car bytes.
+  const envelope = garageByteEncoder.encode(serializeSetupFile([], owned)).byteLength;
   if(garageBaselineModelIndex !== fh6CarsByModelName){
     garageBaselineBytes = 0;
     garageBaseline.forEach(record=>{
@@ -3140,9 +3153,7 @@ function approximateBackupBytes(changes=[], owned=ownedWheelspinCars){
     if(before){ bytes -= before.bytes; count--; }
     if(!change.deleted){ bytes += garageCarBytes(change.car); count++; }
   });
-  const envelope = garageByteEncoder.encode(JSON.stringify({format:"fh6-setup", version:1, exportedAt:new Date().toISOString(), cars:[], ownedWheelspin:[]})).byteLength;
-  const names = [...owned];
-  return envelope + bytes + Math.max(0,count-1) + names.reduce((sum,name)=>sum + garageByteEncoder.encode(JSON.stringify(name)).byteLength,0) + Math.max(0,names.length-1);
+  return envelope + bytes + Math.max(0,count-1);
 }
 function collectionEpochMatches(state){
   return localStorage.getItem(state.config.head) === state.rawHead;
@@ -3270,6 +3281,9 @@ function save(options={}){
         const record = {car:storedCarCopy(change.car), bytes:garageCarBytes(change.car)};
         garageBaseline.set(change.id, record);
         garageBaselineBytes += record.bytes;
+      }else if(pendingUndo?.failedDelete && String(pendingUndo.car.id) === change.id){
+        // This tab just committed a previously failed deletion. Undo may now restore it.
+        pendingUndo.failedDelete = false;
       }
       unsavedGarageIds.delete(change.id);
       garageDraftConflicts.delete(change.id);
@@ -3703,7 +3717,7 @@ async function importSetupFile(){
     if(Object.hasOwn(payload, "format") && payload.format !== "fh6-setup") throw new Error("invalid setup file");
     const hasOwnedWheelspin = Object.prototype.hasOwnProperty.call(payload, "ownedWheelspin");
     if(hasOwnedWheelspin && (!Array.isArray(payload.ownedWheelspin)
-      || !payload.ownedWheelspin.every(name=>typeof name === "string"))) throw new Error("invalid setup file");
+      || !payload.ownedWheelspin.every(name=>typeof name === "string" && name.trim()))) throw new Error("invalid setup file");
     const importedCars = normalizeSharedSetup(payload);
     const importedOwnedWheelspin = normalizeOwnedWheelspin(payload.ownedWheelspin);
     await runGarageMutation(()=>{
@@ -3725,10 +3739,13 @@ async function importSetupFile(){
       // An empty checklist can replace progress too.
       if(!hasOwnedWheelspin) return;
       pendingWheelspinImport = importedOwnedWheelspin;
-      const count = importedOwnedWheelspin.length;
-      document.getElementById("wheelspinImportSub").textContent =
-        count ? `This backup includes ${count} checked car${count === 1 ? "" : "s"}.`
-              : "This backup has no checked cars. Replacing your checklist will clear all checks.";
+      const known = new Set(SPIN_UNLOCK_CARS.map(spinCarName));
+      const count = importedOwnedWheelspin.filter(name=>known.has(name)).length;
+      const unknown = importedOwnedWheelspin.length - count;
+      const summary = count ? `This backup includes ${count} checked car${count === 1 ? "" : "s"}.`
+        : "This backup has no checked cars on the current list. Replacing your checklist will clear all checks.";
+      document.getElementById("wheelspinImportSub").textContent = summary + (unknown
+        ? ` ${unknown} unlisted ${unknown === 1 ? "name" : "names"} will be kept in backups.` : "");
       showOverlay("wheelspinImportOverlay", "wheelspinImportYes");
     });
   }catch(error){
@@ -3767,7 +3784,8 @@ function dismissPendingWheelspinImport(){
 
 function normalizeOwnedWheelspin(value){
   if(!Array.isArray(value)) return [];
-  return [...new Set(value.filter(item => typeof item === "string").map(canonicalWheelspinName))];
+  return [...new Set(value.filter(item => typeof item === "string" && item.trim())
+    .map(item=>canonicalWheelspinName(item.trim())))];
 }
 
 function normalizeSharedSetup(payload){
@@ -4027,7 +4045,7 @@ async function fetchFh6CarData(){
   if(typeof wikiText !== "string") throw new Error("Fandom API response did not include wikitext");
 
   const mainCarsSection = wikiText.replace(/<!--[\s\S]*?-->/g, "").split(/^===\s*Unobtainable\s*===\s*$/im)[0];
-  const rowStarts = [...mainCarsSection.matchAll(/(?<!\{)\{\{\s*CarListStatsFH6(?=[\s|}]|$)/gi)];
+  const rowStarts = [...mainCarsSection.matchAll(/(?<!\{)\{\{\s*(?:Template\s*:\s*)?CarListStatsFH6(?=[\s|}]|$)/gi)];
   if(!rowStarts.length || rowStarts.length > 5000) throw new Error("Fandom API did not include a usable car list");
 
   // Full names preserve variants; display aliases can supply the race-number marker.
@@ -4045,7 +4063,7 @@ async function fetchFh6CarData(){
       const acquisition = (parts[6] || "").trim().toLowerCase();
       const pi = (parts[13] || "").trim();
       const unsupported = /[{}[\]<>]/;
-      if(parts.length < 14 || parts[0].trim().toLowerCase() !== "carliststatsfh6"
+      if(parts.length < 14 || !/^(?:Template\s*:\s*)?CarListStatsFH6$/i.test(parts[0].trim())
         || !model || !/^\d{4}$/.test(year) || !/^\d*$/.test(pi)
         || unsupported.test(model) || unsupported.test(displayName) || unsupported.test(acquisition)){
         throw new Error("Fandom API returned an invalid car row");
@@ -4079,10 +4097,39 @@ function getFh6NameInferenceIndex(){
   return fh6CarsByModelName;
 }
 
+// Unlike search, a saved name must retain punctuation, accents and custom labels.
+function fh6ModelKey(model){
+  return model.normalize("NFC").toLowerCase();
+}
+
+// Multi-year models in the reviewed 2026-12-19 roster. A partial first response
+// has no cached history to protect these names. Keep every year selectable.
+const FH6_KNOWN_MULTI_YEAR_MODELS = [
+  "audi rs 4 avant", "audi rs 6", "audi rs 6 avant", "audi rs 7 sportback",
+  "bmw m3", "bmw m5", "chevrolet camaro z28", "chevrolet camaro zl1",
+  "chevrolet corvette", "chevrolet corvette z06", "chevrolet corvette zr-1", "chevrolet corvette zr1",
+  "ford focus rs", "ford gt", "ford mustang shelby gt500", "ford mustang svt cobra r",
+  "honda civic type r", "honda nsx-r", "mazda mx-5", "mazda trmnl racing rx-7", "mini john cooper works gp",
+  "nissan silvia k's", "porsche 911 gt3", "porsche 911 gt3 rs", "subaru brz",
+  "subaru impreza wrx sti", "subaru wrx sti", "toyota 4runner trd pro", "volkswagen golf r"
+];
+
+function fh6ModelYears(carsData, ambiguousModels=[]){
+  const years = new Map(ambiguousModels.map(model=>[model, null]));
+  for(const car of carsData){
+    const match = car.name.match(/^(\d{4})\s+(.+)$/);
+    if(!match) continue;
+    const key = fh6ModelKey(match[2]);
+    if(!years.has(key)) years.set(key, match[1]);
+    else if(years.get(key) !== match[1]) years.set(key, null);
+  }
+  return years;
+}
+
 function completeYearFromFandomData(name, modelIndex=getFh6NameInferenceIndex()){
   if(!modelIndex || typeof name !== "string" || /^\d{4}\s/.test(name.trim())) return name;
-  const matches = modelIndex.get(normalizeCarSearch(name));
-  return matches?.length === 1 ? matches[0].name : name;
+  const year = modelIndex.get(fh6ModelKey(name));
+  return year ? year + " " + name : name;
 }
 
 function completeMissingYearsFromFandomData(){
@@ -4117,7 +4164,7 @@ function completeMissingYearsFromFandomData(){
   });
 }
 
-const FH6_CAR_DATA_CACHE_SCHEMA_VERSION = 4;
+const FH6_CAR_DATA_CACHE_SCHEMA_VERSION = 5;
 
 function loadCachedFh6CarData(){
   try{
@@ -4137,8 +4184,11 @@ function loadCachedFh6CarData(){
     // Correct older suggestions in memory, even offline, before checking uniqueness.
     for(const car of cachedCars) car.name = normalizeFh6ModelYear(car.name);
     const age = Date.now() - parsed.fetchedAt;
+    const ambiguousModels = parsed.schemaVersion === FH6_CAR_DATA_CACHE_SCHEMA_VERSION ? parsed.ambiguousModels : [];
+    const validHistory = Array.isArray(ambiguousModels)
+      && ambiguousModels.every(model=>typeof model === "string" && model.length > 0 && model.length <= 500);
     const complete = cachedCars.length === parsed.cars.length
-      && new Set(cachedCars.map(car=>car.name)).size === cachedCars.length;
+      && validHistory && new Set(cachedCars.map(car=>car.name)).size === cachedCars.length;
     // Schema 2 and later store the revision of the content response itself.
     const hasSourceRevision = Number.isSafeInteger(parsed.schemaVersion) && parsed.schemaVersion >= 2
       && parsed.schemaVersion <= FH6_CAR_DATA_CACHE_SCHEMA_VERSION;
@@ -4146,6 +4196,7 @@ function loadCachedFh6CarData(){
       && Number.isSafeInteger(parsed.revisionId) && parsed.revisionId > 0 ? parsed.revisionId : null;
     return {
       cars:cachedCars,
+      ambiguousModels:validHistory ? ambiguousModels : [],
       isFresh:age >= 0 && age <= FH6_CAR_DATA_CACHE_TTL_MS,
       sourceRevisionId,
       revisionId:parsed.schemaVersion === FH6_CAR_DATA_CACHE_SCHEMA_VERSION ? sourceRevisionId : null
@@ -4155,20 +4206,21 @@ function loadCachedFh6CarData(){
   }
 }
 
-function saveCachedFh6CarData(carsData, revisionId){
+function saveCachedFh6CarData(carsData, revisionId, ambiguousModels){
   try{
     localStorage.setItem(FH6_CAR_DATA_CACHE_KEY, JSON.stringify({
       schemaVersion:FH6_CAR_DATA_CACHE_SCHEMA_VERSION,
       fetchedAt: Date.now(),
       cars: carsData,
+      ambiguousModels,
       revisionId:Number.isSafeInteger(revisionId) && revisionId > 0 ? revisionId : null
     }));
   }catch(e){ /* non-critical, suggestions just won't be cached */ }
 }
 
-function applyFh6CarData(carsData, {verified=false, revisionId=null}={}){
+function applyFh6CarData(carsData, {verified=false, revisionId=null, ambiguousModels=[]}={}){
   // Cached suggestions are usable while verification is pending. Year inference can change saved names.
-  fh6CarsByModelName = verified ? new Map() : null;
+  fh6CarsByModelName = verified ? fh6ModelYears(carsData, [...FH6_KNOWN_MULTI_YEAR_MODELS, ...ambiguousModels]) : null;
   fh6ModelIndexRevisionId = verified ? revisionId : null;
   if(fh6CarData !== carsData){
     fh6CarData = carsData;
@@ -4176,15 +4228,7 @@ function applyFh6CarData(carsData, {verified=false, revisionId=null}={}){
     updateClassFromName();
     renderCarSuggestions();
   }
-  if(!verified) return;
-  carsData.forEach(car=>{
-    const key = normalizeCarSearch(car.name.replace(/^\d{4}\s+/, ""));
-    if(!key) return;
-    const matches = fh6CarsByModelName.get(key);
-    if(matches) matches.push(car);
-    else fh6CarsByModelName.set(key, [car]);
-  });
-  completeMissingYearsFromFandomData();
+  if(verified) completeMissingYearsFromFandomData();
 }
 
 function setCarDatabaseStatus(state){
@@ -4232,7 +4276,7 @@ async function fillCarSuggestions(){
     latestRevisionId = await fetchFh6CarRevisionId();
     useNewerCache();
     if(latestRevisionId !== null && latestRevisionId === cached.revisionId){
-      applyFh6CarData(cached.cars, {verified:true, revisionId:cached.revisionId});
+      applyFh6CarData(cached.cars, {verified:true, revisionId:cached.revisionId, ambiguousModels:cached.ambiguousModels});
       setCarDatabaseStatus("ready");
       return;
     }
@@ -4245,8 +4289,13 @@ async function fillCarSuggestions(){
     if((snapshot.revisionId ?? 0) < minimumRevisionId){
       throw new Error("Fandom returned an older or unversioned car list");
     }
-    applyFh6CarData(snapshot.cars, {verified:snapshot.revisionId !== null, revisionId:snapshot.revisionId});
-    saveCachedFh6CarData(snapshot.cars, snapshot.revisionId);
+    // A missing variant must not turn a previously ambiguous model into a unique match.
+    // Carry that history across reloads, but only offer the current roster as suggestions.
+    const knownYears = fh6ModelYears([...(cached?.cars || []), ...snapshot.cars], cached?.ambiguousModels);
+    const ambiguousModels = [];
+    for(const [model, year] of knownYears) if(year === null) ambiguousModels.push(model);
+    applyFh6CarData(snapshot.cars, {verified:snapshot.revisionId !== null, revisionId:snapshot.revisionId, ambiguousModels});
+    saveCachedFh6CarData(snapshot.cars, snapshot.revisionId, ambiguousModels);
     setCarDatabaseStatus("ready");
     if(cached && cached.revisionId !== null && snapshot.revisionId !== null && snapshot.revisionId !== cached.revisionId){
       showCarDataNotice("Car database updated.", "success");
@@ -5520,6 +5569,11 @@ document.getElementById("carList").addEventListener("click", event=>{
     const storedId = String(id);
     const baseline = garageBaseline.get(storedId)?.car;
     const conflicts = garageDraftConflicts.get(storedId);
+    // A conflicting saved row must stay accessible for Save or Cancel.
+    if(baseline && conflicts?.size){
+      setShareStatus(GARAGE_DRAFT_CONFLICT_WARNING, "error", {persistent:true});
+      return;
+    }
     cars = cars.filter(item => item.id !== id);
     if((editingCarId ?? editingRemovedCarId) === id) leaveCarEditMode(false);
     save({changedIds:[id]});
@@ -5791,7 +5845,7 @@ document.getElementById("addBtn").onclick = ()=>{
   setCarNameError(false);
   const origin = document.activeElement;
   return runGarageMutation(()=>{
-  const name = document.getElementById("newName").value.trim();
+  const name = migrateOldYearFormat(document.getElementById("newName").value.trim());
   if(!name){
     setCarNameError(true);
     requestGarageFocus(()=>nameInput);
@@ -5799,7 +5853,10 @@ document.getElementById("addBtn").onclick = ()=>{
   }
   const cls = document.getElementById("newClass").value;
   const race = document.getElementById("newRace").value;
-  const note = document.getElementById("newNote").value.trim();
+  const noteValue = document.getElementById("newNote").value;
+  // Textareas normalize line endings. Keep the original backup text on unrelated edits.
+  const note = editingCarSnapshot && noteValue === editingCarSnapshot.note.replace(/\r\n?/g, "\n")
+    ? editingCarSnapshot.note : noteValue.trim();
   const draft = {name, cls, race, note};
   let changedId = editingCarId;
   let resolvedConflictId;
@@ -5928,13 +5985,34 @@ document.getElementById("setupFileInput").addEventListener("change", event=>{
 });
 
 document.getElementById("resetBtn").onclick = ()=>{
+  const approvedEpoch = garageBaselineEpoch;
+  const approvedCars = [...garageBaseline];
+  const recovery = storageRecoveryCollections.has("garage");
+  const approvedDamagedHeader = garageReadFailure?.damagedHeader;
   if(!confirm("Clear your garage? Spins & Unlocks progress will be kept. This can't be undone.")) return;
   return runGarageMutation(()=>{
-  if(!save({replace:true, cars:[]})) return;
-  hideUndoToast();
-  leaveCarEditMode(false);
-  resetGaragePage();
-  renderAll();
+    // A corrupt header can be explicitly cleared. A failed read cannot prove what would be lost.
+    if(garageReadFailure?.blocked){
+      setShareStatus("Clear cancelled. Restore access to browser storage and try again.", "error");
+      return;
+    }
+    // The write queue may have refreshed the garage since the user approved clearing it.
+    if(garageReadFailure?.damagedHeader !== approvedDamagedHeader
+      || (garageStorageState?.epoch ?? null) !== approvedEpoch
+      || (!recovery && storageRecoveryCollections.has("garage"))
+      || approvedCars.length !== garageBaseline.size
+      || approvedCars.some(([id, {car}])=>{
+        const current = garageBaseline.get(id)?.car;
+        return !current || GARAGE_FIELDS.some(field=>current[field] !== car[field]);
+      })){
+      setShareStatus("Clear cancelled. The garage changed. Review the latest cars before clearing it.", "error");
+      return;
+    }
+    if(!save({replace:true, cars:[]})) return;
+    hideUndoToast();
+    leaveCarEditMode(false);
+    resetGaragePage();
+    renderAll();
   });
 };
 
