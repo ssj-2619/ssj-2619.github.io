@@ -1,72 +1,82 @@
 # motorpool
 
-Uygulama ve tek yayın dosyası `index.html`. Derleme gerekmez. Proje bakım aşamasında; mevcut tasarım ve tarayıcı kayıt biçimi korunur.
+motorpool is a single-file garage tracker for **Forza Horizon 6**. Keep tuning notes, find gaps in your race lineup, and track Car Mastery rewards. You record your builds and progress manually, without connecting a game account.
 
-Garaj ve Spins işaretleri tarayıcı depolamasındadır. HTML dosyasının kopyası kullanıcı kayıtlarını içermez. Kayıtları uygulamanın Export backup düğmesiyle yedekleyebilirsin. Başka bir dosya veya site adresine geçmek kayıtları kendiliğinden taşımaz.
+**Current version** `v1.17_2` · [Get started](#quick-start) · [Backups](#backups) · [Development](#development)
 
-## Kayıt ve yedekleme
+## Quick start
 
-- Başka bir sekme garajı değiştirirse veya tarayıcı kayıtları okuyamazsa bekleyen sıfırlama iptal edilir. Düzenleme çakışmasında aracı silmeden önce “Save” ile değişikliğini onayla veya “Cancel” ile kayıtlı sürümü koru.
-- Birden fazla model yılı bilinen araçlarda yılı önerilerden seçebilirsin. Otomatik yıl tamamlama özel etiketleri korur. Notlara Enter ile satır ekleyebilirsin.
-- Spins listesinde boş ad bulunan yedekler garaj değiştirilmeden reddedilir. Güncel listede bulunmayan adlar yedekte korunur ve onay ekranında ayrı sayılır.
+1. Open [`index.html`](index.html) on GitHub, select **Download raw file**, and open the downloaded file in your browser.
+2. In **Garage**, type a car name. Pick a suggestion to fill in the model year and stock class, or enter the name manually.
+3. Choose the class of your build and its race type. Add a note such as a tune share code, then select **Add car**.
+4. Open **Coverage** and select the matching cell to see the car and its notes.
 
-## 19 Aralık 2026 veri güncellemesi (v1.17_2)
+You can also host `index.html` on a static web server. No build step is required.
 
-- Nova taramasında 673 aracın mastery ağacı doğrulandı. Yeni 8 araçta takip edilen ödül bulunmadı. Spins & Unlocks listesi 170 araçta kaldı ve 8 eski ad eşleşmesi korundu.
-- Çevrimdışı testler [Forza Wiki araç listesinin](https://forza.fandom.com/wiki/Forza_Horizon_6/Cars?oldid=179047) 680 araçlık kopyasını kullanıyor. Mazda TRMNL Racing RX-7 ve Toyota 4Runner TRD Pro ile birlikte 29 model, liste eksik yüklense bile otomatik yıl eklemeye karşı korunuyor.
-- [Resmî yarış listesindeki](https://forza.net/fh6playlists) Kinkaku-ji Trail ve Legend Island Trail adları kullanılıyor. Ortalamaya giren 20 parkurun zemin oranları değişmedi.
+## Using motorpool
 
-## 13 Aralık 2026 bakım notu (v1.17_1)
+| Tab | What you can do |
+| --- | --- |
+| **Garage** | Filter by race type or class. Sort by name, year, or class. Flag a car to set it aside without deleting it. |
+| **Coverage** | Find gaps across six race types and eight classes. Amber outlines mark Horizon Play targets. |
+| **Spins & Unlocks** | Track 170 cars with Wheelspins, Super Wheelspins, credits, or car unlocks. Search by model or perk. Use `CR` for credits and `CAR` for car unlocks. |
+| **Dirt Routes** | Compare dirt and asphalt percentages across 20 routes. Each route counts equally toward the average. |
 
-- Yedek yüklerken mevcut garajı değiştirmeden önce araç sayılarını kontrol edip işlemi iptal edebilirsin. Garajı onayladıktan sonra Spins & Unlocks için ayrı seçim yapılır. “Keep mine” mevcut işaretleri korur. “Clear garage” yalnızca garajı sıfırlar.
-- Biçim alanı bulunmayan eski sürüm 1 yedekleri desteklenir. Geçersiz biçim etiketi olan dosyalar reddedilir. Depolamadaki boş adlı araçlar kurtarma uyarısıyla yedek dışında bırakılır. Spins ilk okumada hata alırsa okuma yeniden mümkün olduğunda kayıtlı işaretler ve bekleyen seçimler birleştirilir.
-- Spins araması eski adları, perk adlarını ve açılan araçları da bulur. Tek başına `CR` kredi ödüllerini, `CAR` araç açma ödüllerini filtreler. “Check all” ekrandaki açık grupların sonuçlarına uygulanır.
-- Açık Coverage ayrıntıları diğer sekmedeki garaj değişikliklerini izler. Araç önerilerinde aynı model yılının iki kez görünmesi düzeltildi.
+The **Track completion** gauge counts how many of the 48 cells have at least one active car. Two B-class Dirt Racing builds cover one cell. Set both aside and that cell becomes empty.
 
-## Bakım dosyaları
+In **Spins & Unlocks**, use **Remaining** to find unchecked cars. **Check all** and **Uncheck all** only affect visible results in expanded groups.
 
-- `data/wheelspin/`: doğrulanmış kaynak paketi ve uygulama listesi.
-- `scripts/`: kaynak toplama ve doğrulama araçları.
-- `tests/`: regresyonlar, erişilebilirlik, görsel kontrol ve performans araçları. `fixtures/` çevrimdışı test girdilerini içerir.
+## Backups
 
-## Kontroller
+> [!IMPORTANT]
+> Your browser saves progress in local storage, separate from `index.html`. Export a backup before you move the file or clear browser data. Use the backup to transfer progress to another browser, device, or site.
 
-Node.js 22 veya üzeri ve Playwright gerekir (`npm install`). Windows'ta kurulu Edge kullanılır. Diğer ortamlarda Playwright Chromium kurulmalı veya `BROWSER_EXE` tanımlanmalı. Farklı Playwright kurulumu için `PLAYWRIGHT_PACKAGE_PATH` kullanılabilir.
+- **Export backup** downloads both collections as `fh6-backup-YYYY-MM-DD.txt`. The file contains JSON and has a 5 MB limit.
+- **Import backup** replaces your garage. If the backup includes a checklist, choose **Replace checklist** to restore it or **Keep mine** to retain your current checks.
+- **Clear garage** removes garage entries and keeps your Spins & Unlocks progress.
 
-```powershell
-npm test
+If two tabs edit the same field, review the conflict warning. Choose **Save** again to keep your edit or **Cancel** to use the saved version.
+
+## Data sources and offline use
+
+- **Car suggestions** come from the [Forza Wiki](https://forza.fandom.com/wiki/Forza_Horizon_6/Cars). Offline, you can use cached suggestions or enter cars manually.
+- **Spins & Unlocks** uses a [verified snapshot](data/wheelspin/manifest.json) of 673 Car Mastery trees from [Nova's Autoshow](https://forza.nerdyderg.com/).
+- **Dirt Routes** uses names from the [Forza Festival Playlist](https://forza.net/fh6playlists). Surface percentages are estimates.
+
+The checklist and route data are embedded in `index.html`. The app requests fonts from Google Fonts and uses local fallbacks when offline.
+
+## Development
+
+Edit [`index.html`](index.html) for changes to the HTML, CSS, or JavaScript. The [tests](tests/) and [data tools](scripts/) require Node.js 22 or later. Run these commands from the repository root.
+
+```sh
+npm install
+npx playwright install chromium
 npm run data:check
-npm run visuals
-npm run benchmark
-npm run benchmark:storage
-npm run benchmark:animations
+npm test
 ```
 
-Testler izole profiller ve örnek kayıtlar kullanır. Çıktılar varsayılan olarak sistemin geçici klasöründeki `motorpool-reports/` dizinine yazılır. Kalıcı çıktı için `MOTORPOOL_REPORT_DIR` değerini proje dışındaki bir klasöre ayarla. Araçların kaynak dosyadan sonraki çıktı argümanı bu ayarı geçersiz kılar.
+Skip the Chromium download if the runner detects Edge on Windows or you set `BROWSER_EXE` to a compatible browser executable. Use `PLAYWRIGHT_PACKAGE_PATH` for a custom Playwright installation.
 
-Performans ölçümleri masaüstüne aittir. Kilitli kayıt ölçümü, kuyruk ve sekmeler arası kilit dahil tamamlanan kullanıcı işlemini kapsar.
+| Command | Purpose |
+| --- | --- |
+| `npm run data:check` | Verify the local data package and compare its rewards, perk names, and aliases with the app. |
+| `npm test` | Run the full regression suite, including browser, storage, and accessibility checks. |
+| `npm run visuals` | Capture screenshots at desktop and mobile widths. |
+| `npm run benchmark` | Measure garage and checklist performance. |
+| `npm run benchmark:storage` | Measure saves, including time spent waiting for the write lock. |
+| `npm run benchmark:animations` | Measure animation performance. |
 
-## Wheelspin verisi
+Browser tests use isolated profiles and [sample data](tests/fixtures/). Reports go to `motorpool-reports` in the system temporary directory. Set `MOTORPOOL_REPORT_DIR` to change the destination.
 
-Liste Wheelspin, araç açma ve tek seferlik 150.000 veya 250.000 CR perklerini içerir. Kaynak verisi yenileme sırasında alınır. [Nova's Autoshow](https://forza.nerdyderg.com/)
+### Refreshing Car Mastery data
 
-Kaynak yenilemek için:
+1. Run `npm run data:refresh -- --dry-run` to scan Nova's Autoshow and preview changes without writing files.
+2. Run `npm run data:refresh` to fetch and validate the data again. A successful scan replaces [`data/wheelspin/`](data/wheelspin/). Keep unrelated files out of this directory.
+3. Run `node scripts/build-wheelspin-data.cjs` and replace the `SPIN_UNLOCK_CARS` block in `index.html` with the printed output. Preserve existing name aliases so older checklists still work.
+4. Run `npm run data:check` and `npm test` before submitting the update.
 
-```powershell
-node scripts/capture-nova-data.cjs
-node scripts/build-wheelspin-data.cjs
-```
+## Contributing
 
-İlk komut yalnız tamamlanan taramayı kaydeder. Hedef klasörde paket dışı dosya, alt klasör veya bağlantı varsa yenileme durur. `--dry-run` canlı tarama yapar ve dosya yazmadan yeni araçları, değişen ödül kategorilerini ve perk adlarını gösterir.
-
-İkinci komut araç adı, ödül kategorileri ve aranabilir perk adlarını içeren `SPIN_UNLOCK_CARS` bloğunu terminale yazar. `index.html` içindeki aynı bloğu bu çıktıyla değiştirip `npm run data:check` ve `npm test` çalıştır.
-
-Eski araç adları alias eşleşmeleriyle korunur; liste yenilenirken collected işaretleri tekrar oluşturulmaz.
-
-10 Kasım 2026 taramasında 660 mastery ağacı ve 175 perk tanımı doğrulandı. Taramanın başındaki ve sonundaki dizinler eşleşti. Yeni Ford Mustang GTD ve Citroën Ami’nin listeye giren bir perki yok. CR ödülleri ana listeye 21 araç ekledi ve toplamı 169’a çıkardı. 31 araçta 150.000 CR, 24 araçta 250.000 CR var. Sekiz alias korundu.
-
-22 Kasım 2026 taramasında 665 mastery ağacı ve 175 perk tanımı doğrulandı. 1983 Nissan 240RS normal Wheelspin perkiyle listeye eklendi. Liste 170 araca çıktı ve 8 alias korundu.
-
-## 20 Ekim 2026 bakım notu (v1.16_25)
-
-Araç önerisi seçimi, sekmeler arası klavye odağı, yedek yükleme penceresi ve dar ekran yerleşimi düzeltildi. Klasör 71 dosyadan 30 dosyaya indirildi. O tarihte 119 kontrolün tamamı geçti. [Test, ekran görüntüsü ve performans kayıtları](C:/Users/knoxv/.codex/visualizations/2026/10/20/01a1571d-cf74-7511-bd85-1bc0f95e0b9c/maintenance-cycle-20261020/final/summary.json)
+- **Data corrections** — Include the model year and car name or the route name, the proposed change, and a source.
+- **Bug reports** — Include your browser, steps to reproduce the issue, and the expected and actual results. Use sample data to keep personal backups private.
