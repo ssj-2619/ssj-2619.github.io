@@ -1,91 +1,38 @@
 # motorpool
 
-motorpool is a single-file garage tracker for **Forza Horizon 6**. Keep tuning notes, find gaps in your race lineup, and track Car Mastery rewards. You record your builds and progress manually, without connecting a game account.
+Track your **Forza Horizon 6** builds and Car Mastery rewards in one place. You add cars yourself, so there’s no need to connect a game account.
 
-**Classic** `v1.18` · **New design** `v2_beta` · [Get started](#quick-start) · [Backups](#backups) · [Development](#development)
-
-## Quick start
-
-1. Open [`index.html`](index.html) on GitHub, select **Download raw file**, and open the downloaded file in your browser.
-2. In **Garage**, type a car name. Pick a suggestion to fill in the model year and stock class, or enter the name manually.
-3. Choose the class of your build and its race type. Add a note such as a tune share code, then select **Add car**.
-4. Open **Coverage** and select the matching cell to see the car and its notes.
-
-You can also host `index.html` on a static web server. No build step is required.
-
-## Using motorpool
-
-motorpool opens in Classic by default. Select **Try the new design** to switch to the beta or **Back to classic** to return. Both layouts share your garage, notes, and checklist. Your browser remembers your choice when local storage is available.
+## Features
 
 | Tab | What you can do |
 | --- | --- |
-| **Garage** | Filter by race type or class. Sort by name, year, or class. Flag a car to set it aside without deleting it. |
-| **Coverage** | Find gaps across six race types and eight classes. Amber outlines mark Horizon Play targets. |
-| **Spins & Unlocks** | Track 170 cars with Wheelspins, Super Wheelspins, credits, or car unlocks. Search by model or perk. Use `CR` for credits and `CAR` for car unlocks. |
-| **Dirt Routes** | Compare dirt and asphalt percentages across 20 routes. Each route counts equally toward the average. |
+| **Garage** | Save tune share codes and notes. Filter your builds by class or race type. |
+| **Coverage** | Select a number to see matching cars and notes. A dash means you have no active car for that race and class. |
+| **Spins & Unlocks** | Check off cars as you collect rewards. Select **Remaining** to see what’s left. |
+| **Dirt Routes** | Compare the estimated dirt and asphalt percentages before choosing a setup. |
 
-The **Track completion** gauge (**Race coverage** in the beta) counts how many of the 48 cells have at least one active car. Two B-class Dirt Racing builds cover one cell. Set both aside and that cell becomes empty.
+## Getting Started
 
-In **Spins & Unlocks**, use **Remaining** to find unchecked cars. **Check all** and **Uncheck all** only affect visible results in expanded groups.
+1. Open **Garage**. If the form is hidden, select **+ Add car**.
+2. Start typing a car name. Pick a suggestion or finish typing it yourself.
+3. Choose the class and race type, add an optional note, and select **Add car**.
 
-## Backups
+To find a B-class dirt car again, open **Coverage** and select the number under **B** in the **Dirt Racing** row.
+
+## Classic & New Design
+
+You start in Classic. Select **Try the new design** to explore the beta or **Back to classic** to return. Your browser remembers your choice. Both designs share the same garage, notes, and checklist.
+
+## Backups & Data Safety
 
 > [!IMPORTANT]
-> Your browser saves progress in local storage, separate from `index.html`. Export a backup before you move the file or clear browser data. Use the backup to transfer progress to another browser, device, or site.
+> Your progress stays in this browser. Export a backup before clearing browser data, switching browsers, or moving to a new device.
 
-- **Export backup** downloads both collections as `fh6-backup-YYYY-MM-DD.txt`. Save any changes in the garage form before exporting. The file contains JSON and has a 5 MB limit.
-- **Import backup** replaces your garage. If the backup includes a checklist, choose **Replace checklist** to restore it or **Keep mine** to retain your current checks.
-- **Clear garage** removes garage entries and keeps your Spins & Unlocks progress.
+On small screens, open **Menu**. On desktop, use the icons beside the tabs in Classic or the buttons at the top in the beta.
 
-If two tabs edit the same field, review the conflict warning. Choose **Save** again to keep your edit or **Cancel** to use the saved version.
+- **Export backup** (disk icon) downloads your garage, notes, and checklist as a `.txt` file. Save any edits first.
+- **Import backup** (up arrow) replaces your garage. If the file includes a checklist, choose **Replace checklist** to restore it or **Keep mine** to keep your current checks.
 
-## Data sources and offline use
+## Credits
 
-- **Car suggestions** come from the [Forza Wiki](https://forza.fandom.com/wiki/Forza_Horizon_6/Cars). Offline, you can use cached suggestions or enter cars manually.
-- **Spins & Unlocks** uses a [verified snapshot](data/wheelspin/manifest.json) of 673 Car Mastery trees from [Nova's Autoshow](https://forza.nerdyderg.com/).
-- **Dirt Routes** uses names from the [Forza Festival Playlist](https://forza.net/fh6playlists). Surface percentages are estimates.
-
-The checklist and route data are embedded in `index.html`. The app requests fonts from Google Fonts and uses local fallbacks when offline.
-
-## Development
-
-Edit [`index.html`](index.html) for changes to the HTML, CSS, or JavaScript. The [tests](tests/) and [data tools](scripts/) require Node.js 22 or later. Run these commands from the repository root.
-
-```sh
-npm install
-npx playwright install chromium
-npm run data:check
-npm test
-```
-
-Skip the Chromium download if the runner detects Edge on Windows or you set `BROWSER_EXE` to a compatible browser executable. Use `PLAYWRIGHT_PACKAGE_PATH` for a custom Playwright installation.
-
-| Command | Purpose |
-| --- | --- |
-| `npm run data:check` | Verify the local data package and compare its rewards, perk names, and aliases with the app. |
-| `npm test` | Run the full regression suite, including browser, storage, and accessibility checks. |
-| `npm run test:continuity` | Run just the 11 saved-data and backup compatibility checks. |
-| `npm run visuals` | Capture screenshots at desktop and mobile widths. |
-| `npm run benchmark` | Measure garage and checklist performance. |
-| `npm run benchmark:storage` | Measure saves, including time spent waiting for the write lock. |
-| `npm run benchmark:animations` | Measure animation performance. |
-
-Browser tests use isolated profiles and [sample data](tests/fixtures/). Reports go to `motorpool-reports` in the system temporary directory. Set `MOTORPOOL_REPORT_DIR` to change the destination.
-
-### Checking saved data before a release
-
-Run `npm test` before each release. The suite checks both `index.html` and `index-test.html` using the same browser address, then tests rollback, offline use, and backup transfers between clean browser profiles. Run `npm test -- index-test.html` to target the preview in the rest of the suite too.
-
-Keep the [v1 sample backup](tests/fixtures/backup-v1.json) unchanged when the exporter evolves. Add a separate sample for each new format so future releases still have to read older files.
-
-### Refreshing Car Mastery data
-
-1. Run `npm run data:refresh -- --dry-run` to scan Nova's Autoshow and preview changes without writing files.
-2. Run `npm run data:refresh` to fetch and validate the data again. A successful scan replaces [`data/wheelspin/`](data/wheelspin/). Keep unrelated files out of this directory.
-3. Run `node scripts/build-wheelspin-data.cjs` and replace the `SPIN_UNLOCK_CARS` block in `index.html` with the printed output. Preserve existing name aliases so older checklists still work.
-4. Run `npm run data:check` and `npm test` before submitting the update.
-
-## Contributing
-
-- **Data corrections** — Include the model year and car name or the route name, the proposed change, and a source.
-- **Bug reports** — Include your browser, steps to reproduce the issue, and the expected and actual results. Use sample data to keep personal backups private.
+Thanks to [Forza Wiki](https://forza.fandom.com/wiki/Forza_Horizon_6/Cars) for car suggestions, [Nova’s Autoshow](https://forza.nerdyderg.com/) for Car Mastery rewards, and the [Forza Festival Playlist](https://forza.net/fh6playlists) for route names.
