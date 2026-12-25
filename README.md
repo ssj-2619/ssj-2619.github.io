@@ -2,7 +2,7 @@
 
 motorpool is a single-file garage tracker for **Forza Horizon 6**. Keep tuning notes, find gaps in your race lineup, and track Car Mastery rewards. You record your builds and progress manually, without connecting a game account.
 
-**Current version** `v1.17_2` · [Get started](#quick-start) · [Backups](#backups) · [Development](#development)
+**Classic** `v1.18` · **New design** `v2_beta` · [Get started](#quick-start) · [Backups](#backups) · [Development](#development)
 
 ## Quick start
 
@@ -15,6 +15,8 @@ You can also host `index.html` on a static web server. No build step is required
 
 ## Using motorpool
 
+motorpool opens in Classic by default. Select **Try the new design** to switch to the beta or **Back to classic** to return. Both layouts share your garage, notes, and checklist. Your browser remembers your choice when local storage is available.
+
 | Tab | What you can do |
 | --- | --- |
 | **Garage** | Filter by race type or class. Sort by name, year, or class. Flag a car to set it aside without deleting it. |
@@ -22,7 +24,7 @@ You can also host `index.html` on a static web server. No build step is required
 | **Spins & Unlocks** | Track 170 cars with Wheelspins, Super Wheelspins, credits, or car unlocks. Search by model or perk. Use `CR` for credits and `CAR` for car unlocks. |
 | **Dirt Routes** | Compare dirt and asphalt percentages across 20 routes. Each route counts equally toward the average. |
 
-The **Track completion** gauge counts how many of the 48 cells have at least one active car. Two B-class Dirt Racing builds cover one cell. Set both aside and that cell becomes empty.
+The **Track completion** gauge (**Race coverage** in the beta) counts how many of the 48 cells have at least one active car. Two B-class Dirt Racing builds cover one cell. Set both aside and that cell becomes empty.
 
 In **Spins & Unlocks**, use **Remaining** to find unchecked cars. **Check all** and **Uncheck all** only affect visible results in expanded groups.
 
@@ -31,7 +33,7 @@ In **Spins & Unlocks**, use **Remaining** to find unchecked cars. **Check all** 
 > [!IMPORTANT]
 > Your browser saves progress in local storage, separate from `index.html`. Export a backup before you move the file or clear browser data. Use the backup to transfer progress to another browser, device, or site.
 
-- **Export backup** downloads both collections as `fh6-backup-YYYY-MM-DD.txt`. The file contains JSON and has a 5 MB limit.
+- **Export backup** downloads both collections as `fh6-backup-YYYY-MM-DD.txt`. Save any changes in the garage form before exporting. The file contains JSON and has a 5 MB limit.
 - **Import backup** replaces your garage. If the backup includes a checklist, choose **Replace checklist** to restore it or **Keep mine** to retain your current checks.
 - **Clear garage** removes garage entries and keeps your Spins & Unlocks progress.
 
@@ -62,12 +64,19 @@ Skip the Chromium download if the runner detects Edge on Windows or you set `BRO
 | --- | --- |
 | `npm run data:check` | Verify the local data package and compare its rewards, perk names, and aliases with the app. |
 | `npm test` | Run the full regression suite, including browser, storage, and accessibility checks. |
+| `npm run test:continuity` | Run just the 11 saved-data and backup compatibility checks. |
 | `npm run visuals` | Capture screenshots at desktop and mobile widths. |
 | `npm run benchmark` | Measure garage and checklist performance. |
 | `npm run benchmark:storage` | Measure saves, including time spent waiting for the write lock. |
 | `npm run benchmark:animations` | Measure animation performance. |
 
 Browser tests use isolated profiles and [sample data](tests/fixtures/). Reports go to `motorpool-reports` in the system temporary directory. Set `MOTORPOOL_REPORT_DIR` to change the destination.
+
+### Checking saved data before a release
+
+Run `npm test` before each release. The suite checks both `index.html` and `index-test.html` using the same browser address, then tests rollback, offline use, and backup transfers between clean browser profiles. Run `npm test -- index-test.html` to target the preview in the rest of the suite too.
+
+Keep the [v1 sample backup](tests/fixtures/backup-v1.json) unchanged when the exporter evolves. Add a separate sample for each new format so future releases still have to read older files.
 
 ### Refreshing Car Mastery data
 
